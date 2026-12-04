@@ -1,0 +1,78 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+
+    // Each user can only read and write their own private document: users/{their uid}
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Small public preview (name, photo, bio, interests) shown when someone scans your QR.
+    // Any signed-in user can read it. Only you can write yours. No phone/email/Instagram here.
+    match /publicProfiles/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Connection requests between two people
+    match /connections/{id} {
+      // Only the two people involved can see it
+      allow read: if signedIn() && request.auth.uid in resource.data.participants;
+
+      // Sender creates it, as themselves, as "pending", to someone else
+      allow create: if signedIn()
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid != request.auth.uid
+        && request.resource.data.participants == [request.auth.uid, request.resource.data.toUid]
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['participants','fromUid','toUid','status','context','fromCard','createdAt']);
+
+      // Recipient accepts or declines (once), or the sender cancels while it's pending
+      allow update: if signedIn() && resource.data.status == 'pending' && (
+        (request.auth.uid == resource.data.toUid
+          && request.resource.data.status in ['accepted','declined']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','toCard','context','reply','respondedAt']))
+        ||
+        (request.auth.uid == resource.data.fromUid
+          && request.resource.data.status == 'cancelled'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']))
+      );
+
+      allow delete: if false;
+    }
+
+    // Activity invites ("want to go climbing Saturday?") between two people
+    match /invites/{id} {
+      // Only the two people involved can see it
+      allow read: if signedIn() && request.auth.uid in resource.data.participants;
+
+      // Sender creates it, as themselves, as "pending", to someone else
+      allow create: if signedIn()
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid != request.auth.uid
+        && request.resource.data.participants == [request.auth.uid, request.resource.data.toUid]
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['participants','fromUid','toUid','status','activity','message','fromName','createdAt']);
+
+      // Invited person accepts or declines (once), or the sender cancels while it's pending
+      allow update: if signedIn() && resource.data.status == 'pending' && (
+        (request.auth.uid == resource.data.toUid
+          && request.resource.data.status in ['accepted','declined']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reply','respondedAt']))
+        ||
+        (request.auth.uid == resource.data.fromUid
+          && request.resource.data.status == 'cancelled'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']))
+      );
+
+      allow delete: if false;
+    }
+
+    // Everything else is locked
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

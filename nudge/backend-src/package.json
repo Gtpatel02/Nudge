@@ -1,0 +1,9 @@
+{
+  "name": "nudge-backend",
+  "private": true,
+  "scripts": {
+    "build": "esbuild backend-entry.js --bundle --minify --format=iife --target=es2019 --outfile=../vendor/nudge-firebase.js && esbuild qr-entry.js --bundle --minify --format=iife --target=es2019 --outfile=../vendor/nudge-qr.js"
+  },
+  "dependencies": { "firebase": "^13.4.0", "qrcode-generator": "^2.0.4", "jsqr": "^1.4.0" },
+  "devDependencies": { "esbuild": "^0.28.2" }
+}

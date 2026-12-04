@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Nudge</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Nudge">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<script src="vendor/nudge-firebase.js"></script>
+<script src="vendor/nudge-qr.js"></script>
+<style>
+:root{
+  --navy:#0f1f3a;--ink:#14223d;--muted:#6b7689;--faint:#9aa3b2;
+  --blue:#1f87ec;--blue-d:#1673cf;--blue-soft:#e9f2fd;
+  --teal:#20b29b;--teal-soft:#e2f6f1;--teal-ink:#127a6a;
+  --cream:#fdf1d8;--cream-line:#f3dca6;
+  --line:#e6eaf0;--bg:#f5f7fa;--card:#fff;--danger:#d64545;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:#e9edf2;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+.wrap{min-height:100vh;display:flex;justify-content:center;align-items:flex-start;padding:24px}
+.phone{width:390px;height:820px;background:#fff;border-radius:40px;box-shadow:0 20px 60px #0f1f3a26;overflow:hidden;position:relative}
+.screen{position:absolute;inset:0;overflow-y:auto;padding:calc(18px + env(safe-area-inset-top)) 20px 100px;display:none;background:#fff}
+.screen.active{display:block}
+#loading:not(.active){display:none!important}
+.screen.noNav{padding-bottom:24px}
+h1,h2,h3,p{margin:0}
+h1{font-size:30px;line-height:1.1;font-weight:800;color:var(--navy);letter-spacing:-.02em}
+h2{font-size:20px;font-weight:800;color:var(--navy);letter-spacing:-.01em}
+h3{font-size:15px;font-weight:700;color:var(--navy)}
+.sub{font-size:13px;color:var(--muted);line-height:1.45}
+.tiny{font-size:11px;color:var(--muted)}
+.ico{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+
+/* header */
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;min-height:40px}
+.logo{display:inline-flex;align-items:flex-start;font-size:26px;font-weight:800;color:var(--navy);letter-spacing:-.03em}
+.logo svg{width:14px;height:14px;margin-left:1px;margin-top:-2px}
+.iconBtn{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--navy);padding:0}
+.backRow{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.back{width:34px;height:34px;border:0;border-radius:50%;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--navy);margin-left:-8px;padding:0}
+.back .ico{width:22px;height:22px}
+.centerLogo{text-align:center;margin-bottom:14px}
+
+/* buttons */
+.btn{border:0;border-radius:12px;height:50px;padding:0 18px;font-weight:700;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;position:relative;transition:transform .08s,background .15s}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--blue);color:#fff}
+.btn.primary:hover{background:var(--blue-d)}
+.btn.primary .arrow{position:absolute;right:16px}
+.btn.navy{background:var(--navy);color:#fff}
+.btn.soft{background:#eef3f9;color:var(--navy);font-weight:600}
+.btn.link{background:transparent;color:var(--blue);height:38px;font-weight:600;font-size:13px}
+.btn.small{height:36px;width:auto;padding:0 14px;font-size:13px;border-radius:10px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.stack{display:flex;flex-direction:column;gap:8px}
+.footer{position:sticky;bottom:0;background:linear-gradient(#fff0,#fff 22%);padding-top:22px;margin-top:8px}
+
+/* cards */
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 2px 10px #0f1f3a0a}
+.card+.card{margin-top:10px}
+.cardTitle{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--navy);margin-bottom:10px}
+.cardTitle .ico{color:var(--blue);width:17px;height:17px}
+.sectionLabel{font-size:13px;font-weight:600;color:var(--muted);margin:18px 0 10px}
+.sectionRow{display:flex;justify-content:space-between;align-items:center;margin:22px 0 10px}
+.sectionRow a{font-size:13px;color:var(--blue);font-weight:600;cursor:pointer}
+
+/* avatar */
+.avatar{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:18px;flex:none;overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.avatar.lg{width:88px;height:88px;font-size:30px}
+.avatar.sm{width:40px;height:40px;font-size:15px}
+
+/* chips */
+.chips{display:flex;gap:7px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 11px;font-size:12px;font-weight:500;color:var(--navy);cursor:pointer}
+.chip .ico{width:14px;height:14px}
+.chip.on{background:var(--teal-soft);border-color:#bfe9df;color:var(--teal-ink);font-weight:600}
+.tag{display:inline-flex;align-items:center;gap:5px;background:var(--teal-soft);color:var(--teal-ink);border-radius:999px;padding:5px 10px;font-size:11px;font-weight:600}
+.tag .ico{width:13px;height:13px}
+.tag.cream{background:var(--cream);color:#8a6414}
+.tag.blue{background:var(--blue-soft);color:var(--blue-d)}
+.tag.gray{background:#eef1f5;color:var(--muted)}
+
+/* select list (path A/B) */
+.option{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;transition:background .15s,border-color .15s}
+.option+.option{margin-top:8px}
+.option.sel{background:var(--cream);border-color:var(--cream-line)}
+.option .grow{flex:1;min-width:0}
+.option h3{font-size:15px}
+.option .meta{font-size:11px;color:var(--muted);margin-top:2px}
+.option .interests{font-size:12px;color:var(--teal-ink);margin-top:3px;font-weight:500}
+.radio{width:22px;height:22px;border-radius:50%;border:2px solid #c3cad5;flex:none;display:flex;align-items:center;justify-content:center}
+.option.sel .radio{background:var(--navy);border-color:var(--navy)}
+.radio .ico{width:13px;height:13px;color:#fff;stroke-width:3;display:none}
+.option.sel .radio .ico{display:block}
+.optIcon{width:40px;height:40px;border-radius:10px;background:#f2f5f9;display:flex;align-items:center;justify-content:center;color:var(--navy);flex:none}
+
+/* activity art */
+.art{border-radius:12px;display:flex;align-items:center;justify-content:center;color:#fff;position:relative;overflow:hidden;flex:none}
+.art svg.big{width:46%;height:46%;stroke:#fff;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:.95}
+.art .dots{position:absolute;inset:0;opacity:.35}
+.art.hero{width:100%;height:150px}
+.art.thumb{width:84px;height:72px;border-radius:10px}
+.art.mini{width:56px;height:50px;border-radius:9px}
+.actCard{display:flex;gap:12px;align-items:center}
+.actCard .info{flex:1;min-width:0}
+.line{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-top:4px}
+.line .ico{width:14px;height:14px}
+.banner{background:var(--cream);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:600;color:var(--navy);text-align:center;margin:10px 0}
+
+/* forms */
+.field{margin:14px 0}
+.field label{font-size:13px;font-weight:600;color:var(--navy);display:block;margin-bottom:6px}
+input,textarea,select{width:100%;border:1px solid var(--line);border-radius:12px;padding:13px 14px;background:#fff;font:inherit;font-size:15px;color:var(--ink);outline:none;transition:border-color .15s,box-shadow .15s}
+input:focus,textarea:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px #1f87ec22}
+/* iPhone Safari date boxes have a built-in minimum width and centered text; make them behave like other inputs */
+input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;display:block;height:48px;text-align:left;line-height:1.2}
+input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+input[type=date]::-webkit-calendar-picker-indicator{opacity:.5}
+.twoCol{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end}
+.twoCol>*{min-width:0}
+.twoCol input{height:48px}
+textarea{resize:none;min-height:84px;line-height:1.4}
+.pwWrap{position:relative}
+.pwWrap button{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;padding:8px}
+.err{color:var(--danger);font-size:12px;margin-top:8px;min-height:16px}
+.consent{display:flex;align-items:center;gap:10px;background:var(--teal-soft);border-radius:12px;padding:12px;font-size:13px;color:var(--teal-ink);font-weight:600;cursor:pointer;margin-top:10px}
+.consent .box{width:22px;height:22px;border-radius:50%;border:2px solid var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.consent.on .box{background:var(--teal)}
+.consent .box .ico{width:13px;height:13px;color:#fff;stroke-width:3;display:none}
+.consent.on .box .ico{display:block}
+.privacy{display:flex;align-items:center;justify-content:center;gap:5px;font-size:11px;color:var(--muted);margin-top:8px}
+.privacy .ico{width:12px;height:12px}
+
+/* auth */
+#auth{padding-top:calc(40px + env(safe-area-inset-top))}
+.authHero{text-align:center;margin-bottom:22px}
+.authHero .logo{font-size:40px}
+.authHero .logo svg{width:20px;height:20px}
+.authArt{margin:18px auto 14px;width:200px;height:120px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:#f0f3f7;border-radius:12px;padding:4px;margin-bottom:6px}
+.tabs button{border:0;background:transparent;height:38px;border-radius:9px;font-weight:600;font-size:14px;color:var(--muted);cursor:pointer}
+.tabs button.on{background:#fff;color:var(--navy);box-shadow:0 1px 4px #0f1f3a14}
+.divider{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:12px;margin:16px 0}
+.divider:before,.divider:after{content:"";flex:1;height:1px;background:var(--line)}
+.gBtn{background:#fff;border:1px solid #d5dbe3;color:var(--navy);font-weight:600}
+.gBtn svg{width:18px;height:18px}
+#gsiSlot{display:flex;justify-content:center;min-height:44px}
+.legal{text-align:center;font-size:11px;color:var(--faint);margin-top:16px;line-height:1.5}
+
+/* home nudge */
+.nudgeCard{border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 2px 12px #0f1f3a0d}
+.nudgeTop{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.nudgeArt{flex:1;height:84px;border-radius:14px;background:linear-gradient(135deg,#e6f3fd,#e3f7f2);display:flex;align-items:center;justify-content:center}
+.nudgeArt svg{width:70px;height:70px}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.quick .card{cursor:pointer;margin:0}
+.quick .qi{width:36px;height:36px;border-radius:10px;background:var(--blue-soft);color:var(--blue);display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+.empty{text-align:center;padding:26px 14px}
+.empty .sub{margin:6px 0 14px}
+
+/* chat */
+.chat{margin-top:14px}
+.who{font-size:11px;color:var(--muted);margin-bottom:4px}
+.bubble{border-radius:14px;padding:10px 12px;font-size:13px;line-height:1.4;max-width:78%}
+.me{display:flex;flex-direction:column;align-items:flex-end;margin-bottom:12px}
+.me .bubble{background:#eef1f5;color:var(--ink);border-bottom-right-radius:4px}
+.them{display:flex;gap:8px;align-items:flex-end}
+.them .bubble{background:var(--teal-soft);color:var(--ink);border-bottom-left-radius:4px}
+.accepted{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--teal-ink);font-weight:600;margin-top:5px}
+.accepted .ico{width:13px;height:13px}
+.typing{display:inline-flex;gap:4px;padding:12px}
+.typing i{width:6px;height:6px;border-radius:50%;background:#7fcfbf;animation:b 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+.check{width:44px;height:44px;border-radius:50%;background:var(--teal);display:flex;align-items:center;justify-content:center;margin:4px auto 10px}
+.check .ico{width:24px;height:24px;color:#fff;stroke-width:3}
+.check.wait{background:#f3c64f}
+.check.no{background:#c3cad5}
+.status.declined{background:#f1f3f6;color:var(--muted)}
+.waitLine{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-left:48px}
+.waitLine i{width:7px;height:7px;border-radius:50%;background:#f3c64f}
+
+/* plans */
+.plan{cursor:pointer}
+.status{font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px}
+.status.accepted2{background:var(--teal-soft);color:var(--teal-ink)}
+.status.pending{background:var(--cream);color:#8a6414}
+
+/* nav */
+.nav{position:absolute;bottom:0;left:0;right:0;height:calc(70px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:#fffffff2;backdrop-filter:blur(8px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);z-index:10}
+.nav button{border:0;background:transparent;font-size:11px;color:var(--faint);font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.nav button .ico{width:22px;height:22px}
+.nav button.active{color:var(--blue)}
+.nav.hidden{display:none}
+
+/* toast + sheet */
+.toast{position:absolute;bottom:90px;left:50%;transform:translateX(-50%) translateY(10px);background:var(--navy);color:#fff;border-radius:999px;padding:10px 16px;font-size:12px;font-weight:500;opacity:0;transition:.2s;z-index:60;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.sheetBg{position:absolute;inset:0;background:#0f1f3a66;z-index:70;display:none;align-items:flex-end}
+.sheetBg.show{display:flex}
+.sheet{background:#fff;width:100%;border-radius:22px 22px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom))}
+.sheet .grab{width:40px;height:4px;border-radius:4px;background:#d5dbe3;margin:0 auto 16px}
+.demoNote{background:var(--blue-soft);color:var(--blue-d);font-size:11px;border-radius:10px;padding:9px 11px;line-height:1.4;margin-top:4px}
+
+/* connect */
+.nav button{position:relative}
+.badge{position:absolute;top:7px;left:calc(50% + 5px);background:#e5484d;color:#fff;font-size:10px;font-weight:700;min-width:17px;height:17px;border-radius:9px;display:none;align-items:center;justify-content:center;padding:0 4px}
+.badge.show{display:flex}
+.qrCard{text-align:center;padding:20px 16px}
+.qrBox{width:220px;height:220px;margin:14px auto 6px;padding:10px;border-radius:18px;border:1px solid var(--line);background:#fff;position:relative}
+.qrBox svg{width:100%;height:100%;display:block}
+.qrBox .mid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:46px;height:46px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 4px #fff}
+.qrBox .mid .avatar{width:40px;height:40px;font-size:14px}
+.viewfinder{position:relative;width:100%;aspect-ratio:1;border-radius:18px;overflow:hidden;background:#0f1f3a;margin-top:6px}
+.viewfinder video{width:100%;height:100%;object-fit:cover;display:block}
+.viewfinder .frame{position:absolute;inset:18%;border:3px solid #ffffffcc;border-radius:18px;box-shadow:0 0 0 999px #0f1f3a55}
+.viewfinder .msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:24px;font-size:13px;gap:12px}
+.reqRow{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:14px;cursor:pointer;background:#fff}
+.reqRow+.reqRow{margin-top:8px}
+.reqRow.new{background:var(--cream);border-color:var(--cream-line)}
+.reqRow .grow{flex:1;min-width:0}
+.reqBanner{display:flex;gap:12px;align-items:center;background:var(--cream);border:1px solid var(--cream-line);border-radius:16px;padding:12px 14px;margin-bottom:12px;cursor:pointer}
+.note{background:var(--teal-soft);border-radius:14px;border-bottom-left-radius:4px;padding:11px 13px;font-size:13px;line-height:1.45;color:var(--ink)}
+.chooser .crow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.chooser .crow:last-child{border:0}
+.chooser .crow .grow{flex:1;min-width:0}
+.chooser .crow .v{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shareCard .row a{color:var(--blue);font-weight:600;text-decoration:none}
+.metLine{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+/* intro */
+.introHero{text-align:center;margin:6px 0 16px}
+.introHero h1{font-size:28px;margin-top:6px}
+.how{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.how:last-child{border:0}
+.how .num{width:34px;height:34px;border-radius:10px;background:var(--blue-soft);color:var(--blue);display:flex;align-items:center;justify-content:center;flex:none}
+.how .num .ico{width:18px;height:18px}
+.how h3{font-size:14px}
+.how p{font-size:12px;color:var(--muted);line-height:1.45;margin-top:2px}
+/* onboarding */
+.steps{display:flex;gap:6px;margin:4px 0 14px}
+.steps i{flex:1;height:4px;border-radius:4px;background:var(--line)}
+.steps i.on{background:var(--blue)}
+.pfield{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;background:#fff}
+.pfield .head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.pfield .head label{font-size:13px;font-weight:600;color:var(--navy);margin:0;display:flex;align-items:center;gap:6px}
+.pfield .head label .ico{width:15px;height:15px;color:var(--muted)}
+.pfield .hint{font-size:11px;color:var(--muted);margin-top:6px}
+.pfield input,.pfield textarea{padding:11px 12px;font-size:14px}
+.pfield textarea{min-height:70px}
+.share{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:600;color:var(--muted);cursor:pointer;user-select:none;white-space:nowrap}
+.share .sw{width:34px;height:20px;border-radius:999px;background:#d5dbe3;position:relative;transition:background .15s;flex:none}
+.share .sw:after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:left .15s}
+.share.on{color:var(--teal-ink)}
+.share.on .sw{background:var(--teal)}
+.share.on .sw:after{left:16px}
+.share.locked{cursor:default;opacity:.8}
+.shareNote{display:flex;gap:8px;align-items:flex-start;background:var(--teal-soft);color:var(--teal-ink);border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.4}
+.shareNote .ico{width:16px;height:16px;flex:none;margin-top:1px}
+.priceHero{background:linear-gradient(135deg,#e9f2fd,#e2f6f1);border-radius:18px;padding:18px;text-align:center;margin:6px 0 14px}
+.priceHero .amt{font-size:40px;font-weight:800;color:var(--navy);letter-spacing:-.03em}
+.priceHero .amt small{font-size:15px;font-weight:600;color:var(--muted)}
+.perks{text-align:left;margin-top:12px}
+.perks .line{color:var(--ink);font-size:13px;margin-top:6px}
+.perks .line .ico{color:var(--teal)}
+.choice{display:flex;gap:12px;align-items:center;padding:13px;border:1px solid var(--line);border-radius:14px;cursor:pointer;background:#fff}
+.choice+.choice{margin-top:8px}
+.choice.sel{background:var(--cream);border-color:var(--cream-line)}
+.choice .grow{flex:1}
+.choice h3{font-size:14px}
+.choice .sel .radio{background:var(--navy)}
+.choice.sel .radio{background:var(--navy);border-color:var(--navy)}
+.choice.sel .radio .ico{display:block}
+.shareCard .row{display:flex;gap:10px;align-items:center;font-size:13px;padding:7px 0;border-bottom:1px solid var(--line)}
+.shareCard .row:last-child{border:0}
+.shareCard .row .ico{width:16px;height:16px;color:var(--muted)}
+.shareCard .row b{font-weight:600;color:var(--navy)}
+@media(max-width:500px){.wrap{padding:0}.phone{width:100%;height:100vh;height:100dvh;border-radius:0;box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="phone" id="phone">
+
+<!-- ============ LOADING ============ -->
+<section class="screen noNav active" id="loading" style="display:flex;flex-direction:column;align-items:center;justify-content:center">
+  <div class="logo" style="font-size:40px">Nudge<span data-spark></span></div>
+  <p class="sub" style="margin-top:10px">Loading your account…</p>
+</section>
+
+<!-- ============ AUTH ============ -->
+<section class="screen noNav" id="auth">
+  <div class="authHero">
+    <div class="logo">Nudge<span data-spark></span></div>
+    <div class="authArt" data-art="mugs"></div>
+    <h2 id="authTitle">Welcome back</h2>
+    <p class="sub" style="margin-top:4px">From meeting once to meeting again.</p>
+  </div>
+  <div class="tabs"><button class="on" data-mode="signin">Sign in</button><button data-mode="signup">Create account</button></div>
+  <form id="authForm" novalidate>
+    <div class="field" id="nameField" style="display:none"><label for="aName">Your name</label><input id="aName" autocomplete="name" placeholder="First and last name"></div>
+    <div class="field"><label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com"></div>
+    <div class="field"><label for="aPw">Password</label><div class="pwWrap"><input id="aPw" type="password" autocomplete="current-password" placeholder="At least 8 characters"><button type="button" id="pwToggle">Show</button></div></div>
+    <div class="err" id="authErr"></div>
+    <button class="btn primary" type="submit" id="authSubmit">Sign in</button>
+    <button class="btn link" type="button" id="forgotBtn">Forgot password?</button>
+  </form>
+  <div class="divider">or</div>
+  <div id="gsiSlot"><button class="btn gBtn" type="button" id="gBtn"><span data-glogo></span>Continue with Google</button></div>
+  <p class="legal">By continuing you agree to share only the details you choose.<br>Your private notes stay on your account.</p>
+</section>
+
+<!-- ============ ONBOARDING 0: WELCOME / WHAT NUDGE IS ============ -->
+<section class="screen noNav" id="onbIntro">
+  <div class="backRow" id="oiBackRow" style="display:none"><button class="back" onclick="back()" data-i="chevL"></button></div>
+  <div class="steps" id="oiSteps"><i class="on"></i><i></i><i></i></div>
+  <div class="introHero">
+    <div class="logo" style="font-size:22px">Nudge<span data-spark></span></div>
+    <div data-art="mugs" style="width:190px;height:114px;margin:8px auto 0"></div>
+    <h1 id="oiTitle">Meet once. Meet again.</h1>
+    <p class="sub" style="margin-top:6px">You meet someone great at an event, swap a few words, and say “we should hang out.” Then life gets busy and it never happens. Nudge helps you take that next step.</p>
+  </div>
+  <div class="card">
+    <div class="cardTitle"><span data-i="sparkle"></span>How Nudge works</div>
+    <div class="how"><div class="num" data-i="userPlus"></div><div><h3>1. Connect when you meet</h3><p>Scan each other's QR code and add where you met, when, and a quick note, so you both remember the conversation.</p></div></div>
+    <div class="how"><div class="num" data-i="bulb"></div><div><h3>2. Get a nudge</h3><p>A few days later, Nudge reminds you about them and suggests something you'd both enjoy, based on your shared interests.</p></div></div>
+    <div class="how"><div class="num" data-i="cal"></div><div><h3>3. Meet again</h3><p>Send an invite in one tap. When they say yes, the plan goes on your calendar.</p></div></div>
+  </div>
+  <div class="shareNote" style="margin-top:10px"><span data-i="lock"></span><span><b>You're in control.</b> Next, you'll set up your profile and choose exactly what you share, like your Instagram or phone number. Nothing is shared until you connect with someone.</span></div>
+  <div class="footer stack"><button class="btn primary" id="oiGo" onclick="introNext()">Set up my profile<span class="arrow" data-i="arrowR"></span></button>
+    <button class="btn link" id="oiSignOut" onclick="signOut()">Not you? Sign out</button></div>
+</section>
+
+<!-- ============ ONBOARDING 1: PROFILE ============ -->
+<section class="screen noNav" id="onbProfile">
+  <div class="backRow" id="opBackRow"><button class="back" onclick="onbMode==='edit'?back():go('onbIntro',false)" data-i="chevL"></button></div>
+  <div class="steps" id="opSteps"><i class="on"></i><i class="on"></i><i></i></div>
+  <h1 style="font-size:26px" id="opTitle">Set up your profile</h1>
+  <p class="sub" style="margin:4px 0 12px" id="opSub">This is what you can share when you connect with someone new. You choose what each person gets to see.</p>
+  <div class="shareNote"><span data-i="lock"></span><span>Turn on <b>Share</b> for anything you're OK sending when you connect. Everything else stays private to you.</span></div>
+  <div id="opFields"></div>
+  <div class="field" style="margin-top:16px"><label>Your interests</label><div class="chips" id="opInterests"></div>
+    <div style="margin-top:8px" id="opInterestsShare"></div></div>
+  <div class="err" id="opErr"></div>
+  <div class="footer stack"><button class="btn primary" id="opSave" onclick="saveOnbProfile()">Continue<span class="arrow" data-i="arrowR"></span></button>
+    <button class="btn link" id="opSignOut" onclick="signOut()">Not you? Sign out</button></div>
+</section>
+
+<!-- ============ ONBOARDING 2: LAUNCH PRICING ============ -->
+<section class="screen noNav" id="onbPrice">
+  <div class="backRow"><button class="back" onclick="onbMode==='onboard'?go('onbProfile',false):back()" data-i="chevL"></button></div>
+  <div class="steps" id="lpSteps"><i class="on"></i><i class="on"></i><i class="on"></i></div>
+  <h1 style="font-size:26px">One last question</h1>
+  <p class="sub" style="margin:4px 0 0">Nudge is free while we test it. When it launches, the plan is:</p>
+  <div class="priceHero">
+    <div class="tag blue">Nudge Plus</div>
+    <div class="amt" style="margin-top:8px">$10<small> / month</small></div>
+    <div class="perks">
+      <div class="line"><span data-i="check"></span>Remembers who you met and what you talked about</div>
+      <div class="line"><span data-i="check"></span>Suggests a concrete second meetup</div>
+      <div class="line"><span data-i="check"></span>Sends the invite and keeps your plans in one place</div>
+    </div>
+  </div>
+  <h2 style="font-size:17px;margin-bottom:10px">Would you sign up when it launches?</h2>
+  <div id="lpChoices"></div>
+  <div class="field"><label for="lpNote">What would make it worth it? <span class="tiny">(optional)</span></label><textarea id="lpNote" maxlength="300" placeholder="e.g. If it got me one real hangout a month"></textarea></div>
+  <p class="tiny">No payment now. This just helps our team plan the launch. You can change your answer later in Profile.</p>
+  <div class="err" id="lpErr"></div>
+  <div class="footer"><button class="btn primary" id="lpSave" onclick="saveLaunch()">Finish<span class="arrow" data-i="arrowR"></span></button></div>
+</section>
+
+<!-- ============ CONNECT HUB ============ -->
+<section class="screen noNav" id="connect">
+  <div class="backRow"><button class="back" onclick="back()" data-i="chevL"></button><h1 style="font-size:26px">Connect</h1></div>
+  <div class="tabs" style="margin-top:10px"><button class="on" id="cnTabMine" onclick="cnTab('mine')">My QR code</button><button id="cnTabScan" onclick="cnTab('scan')">Scan a code</button></div>
+  <div id="cnMine">
+    <div class="card qrCard">
+      <h2 id="cnName"></h2>
+      <p class="sub">Have them scan this to connect with you</p>
+      <div class="qrBox"><div id="cnQR"></div><div class="mid" id="cnMid"></div></div>
+      <div class="stack" style="margin-top:12px"><button class="btn primary" onclick="shareMyLink()"><span data-i="arrowR"></span>Share my profile link</button><button class="btn soft" onclick="copyMyLink()">Copy link</button></div>
+    </div>
+  </div>
+  <div id="cnScan" style="display:none">
+    <div class="viewfinder"><video id="cnVideo" playsinline muted></video><div class="frame" id="cnFrame" style="display:none"></div><div class="msg" id="cnMsg"></div></div>
+    <canvas id="cnCanvas" style="display:none"></canvas>
+    <div class="stack" style="margin-top:10px"><button class="btn soft" onclick="$('cnFile').click()">Use a photo of a QR code</button></div>
+    <input type="file" id="cnFile" accept="image/*" style="display:none">
+    <div class="field"><label for="cnPaste">Or paste their Nudge link</label><div style="display:flex;gap:8px"><input id="cnPaste" placeholder="https://…?c=…"><button class="btn navy small" onclick="handleScanned($('cnPaste').value)">Go</button></div></div>
+  </div>
+  <div class="sectionRow"><h2>Requests for you</h2></div><div id="cnIncoming"></div>
+  <div class="sectionRow"><h2>Sent by you</h2></div><div id="cnSent"></div>
+  <button class="btn link" style="margin-top:14px" onclick="startSave()">They're not on Nudge? Save them manually</button>
+</section>
+
+<!-- ============ SOMEONE'S PROFILE (from QR / link) ============ -->
+<section class="screen noNav" id="viewProfile">
+  <div class="backRow"><button class="back" onclick="back()" data-i="chevL"></button></div>
+  <div id="vpBody"></div>
+</section>
+
+<!-- ============ INCOMING REQUEST ============ -->
+<section class="screen noNav" id="request">
+  <div class="backRow"><button class="back" onclick="back()" data-i="chevL"></button></div>
+  <div id="rqBody"></div>
+</section>
+
+<!-- ============ PERSON DETAIL ============ -->
+<section class="screen noNav" id="personDetail">
+  <div class="backRow"><button class="back" onclick="back()" data-i="chevL"></button></div>
+  <div id="pdBody"></div>
+  <div class="footer"><button class="btn primary" onclick="sel.ideaIdx=0;go('personplan')">Plan a second meetup<span class="arrow" data-i="arrowR"></span></button></div>
+</section>
+
+<!-- ============ HOME ============ -->
+<section class="screen" id="home">
+  <div class="top"><div class="logo">Nudge<span data-spark></span></div><button class="iconBtn" onclick="go('profile')" aria-label="Profile" id="homeAvatar"></button></div>
+  <p class="sub" id="hello" style="margin:-6px 0 14px"></p>
+  <div id="reqSlot"></div>
+  <div id="nudgeSlot"></div>
+  <div class="quick">
+    <div class="card" onclick="openConnect()"><div class="qi" data-i="userPlus"></div><h3>Connect</h3><p class="sub" style="font-size:12px">Show your QR or scan theirs after you meet.</p></div>
+    <div class="card" onclick="go('activities')"><div class="qi" data-i="sparkle"></div><h3>Start with an activity</h3><p class="sub" style="font-size:12px">Pick something fun, then who to invite.</p></div>
+  </div>
+  <div class="sectionRow"><h2>Your people</h2><a onclick="go('people')">See all</a></div>
+  <div id="homePeople"></div>
+</section>
+
+<!-- ============ SAVE CONNECTION (slide 4 / 14) ============ -->
+<section class="screen noNav" id="save">
+  <div class="backRow"><button class="back" onclick="back()" data-i="chevL"></button></div>
+  <div class="centerLogo"><div class="logo">Nudge<span data-spark></span></div></div>
+  <h1 style="text-align:center;font-size:26px">Save a connection</h1>
+  <p class="sub" style="text-align:center;margin-top:4px">Remember who you met while it's fresh.</p>
+  <div class="field"><label for="sName">Their name</label><input id="sName" placeholder="e.g. Alex Rivera" autocomplete="off"></div>
+  <div class="field"><label for="sMet">Where did you meet?</label><input id="sMet" placeholder="e.g. Community Game Night" list="eventList"><datalist id="eventList"><option>Community Game Night</option><option>Saturday Climbing Meetup</option><option>Neighborhood meetup</option><option>NYC Newcomers Social</option><option>Run club</option></datalist></div>
+  <div class="field"><label for="sDate">When?</label><input id="sDate" type="date"></div>
+  <div class="field"><label>What you have in common</label><div class="chips" id="sInterests"></div></div>
+  <div class="field"><label for="sNote">Conversation note</label><textarea id="sNote" placeholder="e.g. We talked about trying climbing sometime."></textarea></div>
+  <div class="consent" id="sConsent" onclick="this.classList.toggle('on')"><div class="box" data-i="check"></div><span id="sConsentTxt">They agreed to connect</span></div>
+  <div class="privacy"><span data-i="lock"></span>Only details you both choose to share</div>
+  <div class="err" id="saveErr"></div>
+  <div class="footer stack"><button class="btn navy" onclick="saveConnection()">Save connection</button><button class="btn soft" onclick="back()">Maybe later</button></div>
+</section>
+
+<!-- ============ PEOPLE (Path A step 1) ============ -->
+<section class="screen" id="people">
+  <div class="top"><div class="logo">Nudge<span data-spark></span></div><button class="btn soft small" onclick="openConnect()"><span data-i="userPlus"></span>Connect</button></div>
+  <h1>Who do you want to see?</h1>
+  <p class="sectionLabel">Your connections</p>
+  <div id="peopleList"></div>
+  <div class="footer" id="peopleFooter"><button class="btn navy" id="peopleCta" onclick="toPersonPlan()">Find activities</button></div>
+</section>
+
+<!-- ============ PERSON PLAN (Path A step 2 / slide 14 #2) ============ -->
+<section class="screen noNav" id="personplan">
+  <div class="backRow"><button class="back" onclick="back()" data-i="chevL"></button></div>
+  <h1 id="ppTitle">Plans with Alex</h1>
+  <p class="sub" id="ppSub" style="margin-top:2px">You chose Alex</p>
+  <div class="banner" id="ppBanner"></div>
+  <div id="ppArt"></div>
+  <h2 style="margin-top:14px;font-size:22px" id="ppAct"></h2>
+  <div class="line" id="ppWhen"></div>
+  <div class="line" id="ppWhere"></div>
+  <p class="tiny" style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px" id="ppOther"></p>
+  <div class="footer stack"><button class="btn navy" id="ppInvite" onclick="toInvite()">Invite</button><button class="btn link" onclick="nextIdea()">See another activity</button></div>
+</section>
+
+<!-- ============ ACTIVITIES (Path B step 1) ============ -->
+<section class="screen" id="activities">
+  <div class="top"><div class="logo">Nudge<span data-spark></span></div></div>
+  <h1 style="font-size:26px">What would you like to do?</h1>
+  <p class="sub" style="margin:4px 0 14px">Choose an activity</p>
+  <div id="actList"></div>
+  <div class="footer"><button class="btn navy" onclick="toChooseFriend()">Find someone to join</button></div>
+</section>
+
+<!-- ============ CHOOSE FRIEND (Path B step 2) ============ -->
+<section class="screen noNav" id="friend">
+  <div class="backRow"><button class="back" onclick="back()" data-i="chevL"></button></div>
+  <h1 style="font-size:26px">Who could join you?</h1>
+  <div id="cfAct" style="margin:14px 0;padding-bottom:14px;border-bottom:1px solid var(--line)"></div>
+  <p class="sectionLabel" style="margin-top:0">From your connections</p>
+  <div id="cfList"></div>
+  <div class="footer stack"><button class="btn navy" id="cfInvite" onclick="toInvite()">Invite</button><button class="btn link" onclick="go('people')">Choose someone else</button></div>
+</section>
+
+<!-- ============ INVITE (slide 14 #3) ============ -->
+<section class="screen noNav" id="invite">
+  <div class="backRow"><button class="back" onclick="back()" data-i="chevL"></button><h1 style="font-size:26px" id="invTitle">Invite Alex</h1></div>
+  <p class="sub" style="margin-bottom:14px">Send an invitation for your second meetup.</p>
+  <div class="shareNote" id="invHint" style="margin-bottom:10px;display:none"></div>
+  <div class="card" id="invAct"></div>
+  <div class="card">
+    <div class="cardTitle" style="justify-content:space-between"><span style="display:flex;gap:8px;align-items:center"><span data-i="msg"></span><span id="invMsgLabel">Message</span></span><span class="tiny" id="invCount">0/500</span></div>
+    <textarea id="invMsg" maxlength="500"></textarea>
+  </div>
+  <div class="card"><div class="cardTitle"><span data-i="bulb"></span>Why this match</div><div id="invWhy"></div></div>
+  <div class="footer stack"><button class="btn primary" onclick="sendInvite()">Send invite<span class="arrow" data-i="arrowR"></span></button><button class="btn soft" onclick="document.getElementById('invMsg').focus()">Edit message</button></div>
+</section>
+
+<!-- ============ CONFIRMED (step 3) ============ -->
+<section class="screen noNav" id="confirmed">
+  <div class="backRow"><button class="back" onclick="go('plans')" data-i="chevL"></button></div>
+  <div class="centerLogo" style="margin-top:-30px"><div class="logo" style="font-size:20px">Nudge<span data-spark></span></div></div>
+  <div class="check" id="cfCheck"><span data-i="check"></span></div>
+  <h1 style="text-align:center" id="cfHead">Plan confirmed</h1>
+  <p class="sub" style="text-align:center;margin:4px 0 16px" id="cfSub"></p>
+  <div class="card" id="cfCard"></div>
+  <div class="chat" id="cfChat"></div>
+  <div class="footer stack" id="cfActions"></div>
+</section>
+
+<!-- ============ INVITE FOR YOU (accept / decline) ============ -->
+<section class="screen noNav" id="inviteIn">
+  <div class="backRow"><button class="back" onclick="back()" data-i="chevL"></button></div>
+  <div id="iiBody"></div>
+</section>
+
+<!-- ============ PLANS ============ -->
+<section class="screen" id="plans">
+  <div class="top"><div class="logo">Nudge<span data-spark></span></div><button class="btn soft small" onclick="go('activities')"><span data-i="plus"></span>Plan</button></div>
+  <h1>Your plans</h1>
+  <p class="sub" style="margin:4px 0 14px">Pending and confirmed second meetups</p>
+  <div id="planInvites"></div>
+  <div id="planList"></div>
+</section>
+
+<!-- ============ PROFILE ============ -->
+<section class="screen noNav" id="profile">
+  <div class="backRow"><button class="back" onclick="back()" data-i="chevL"></button><h1 style="font-size:26px">Profile</h1></div>
+  <div style="text-align:center;margin:18px 0"><div id="pfAvatar" style="display:flex;justify-content:center"></div><h2 style="margin-top:10px" id="pfName"></h2><p class="sub" id="pfEmail"></p><span class="tag gray" style="margin-top:8px" id="pfProvider"></span></div>
+  <div class="card shareCard"><div class="cardTitle" style="justify-content:space-between"><span style="display:flex;gap:8px;align-items:center"><span data-i="users"></span>What people see when you connect</span></div>
+    <div id="pfShare"></div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn soft small" onclick="editProfile()">Edit profile &amp; sharing</button><button class="btn soft small" onclick="openConnect()">Show my QR code</button></div></div>
+  <div class="card"><div class="cardTitle"><span data-i="lock"></span>Privacy</div><p class="sub">Conversation notes and anything you didn't turn on stay private to you.</p></div>
+  <div class="card"><div class="cardTitle"><span data-i="sparkle"></span>Nudge Plus at launch</div><p class="sub" id="pfLaunch"></p>
+    <button class="btn soft small" style="margin-top:12px" onclick="editLaunch()">Change answer</button></div>
+  <div class="card"><div class="cardTitle"><span data-i="users"></span>Your data</div><p class="sub" id="pfStats"></p>
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn soft small" onclick="resetData(true)">Load demo people</button><button class="btn soft small" onclick="resetData(false)">Start empty</button></div></div>
+  <button class="btn link" onclick="showIntro()">What is Nudge? How it works</button>
+  <div class="footer"><button class="btn soft" onclick="signOut()" style="color:var(--danger)"><span data-i="logout"></span>Sign out</button></div>
+</section>
+
+<div class="nav hidden" id="nav">
+  <button data-target="home" onclick="go('home')"><span data-i="home"></span>Home</button>
+  <button data-target="activities" onclick="go('activities')"><span data-i="compass"></span>Activities</button>
+  <button data-target="people" onclick="go('people')"><span data-i="users"></span>People<span class="badge" id="navBadge"></span></button>
+  <button data-target="plans" onclick="go('plans')"><span data-i="cal"></span>Plans<span class="badge" id="navBadgePlans"></span></button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="sheetBg" id="gSheet" onclick="if(event.target===this)closeSheet()">
+  <div class="sheet">
+    <div class="grab"></div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><span data-glogo></span><h2>Sign in with Google</h2></div>
+    <p class="sub">Choose the name and Google account to use for Nudge.</p>
+    <div class="field"><label for="gName">Name</label><input id="gName" placeholder="Your name"></div>
+    <div class="field"><label for="gEmail">Google email</label><input id="gEmail" type="email" inputmode="email" placeholder="you@gmail.com"></div>
+    <div class="err" id="gErr"></div>
+    <button class="btn primary" onclick="demoGoogle()">Continue</button>
+    <div class="demoNote" style="margin-top:12px">Prototype demo mode. Add a Google Client ID in <b>config.js</b> to use the real Google sign-in popup.</div>
+  </div>
+</div>
+
+</div></div>
+
+<script>
+/* ================= ICONS ================= */
+const I={
+  chevL:'<path d="M15 18l-6-6 6-6"/>',
+  arrowR:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  userPlus:'<circle cx="10" cy="8" r="4"/><path d="M2 21c0-4 4-6 8-6 2 0 3.5.4 4.8 1.1M19 14v6M16 17h6"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 010 6.8M18 14.8c2 .7 3.5 2.4 3.5 5.2"/>',
+  sparkle:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 3v3M17.5 4.5h3"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+  pin:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  cal:'<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  msg:'<path d="M21 12a8 8 0 01-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1121 12z"/><path d="M8.5 10.5h7M8.5 13.5h4.5"/>',
+  bulb:'<path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2V17h5v-1.1c0-.8.4-1.5 1-2A6 6 0 0012 3z"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  home:'<path d="M3.5 11L12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/>',
+  compass:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  logout:'<path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3M10 16l-4-4 4-4M6 12h10"/>',
+  mountain:'<path d="M2 20l7-12 4 6 3-4 6 10z"/><path d="M7.5 11l1.5 1.5 1.5-1.5"/>',
+  coffee:'<path d="M4 9h12v5a5 5 0 01-5 5H9a5 5 0 01-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 010 5H16M8 3c-.5 1 .5 2 0 3M12 3c-.5 1 .5 2 0 3"/>',
+  dice:'<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/><circle cx="15" cy="9" r="1" fill="currentColor"/><circle cx="9" cy="15" r="1" fill="currentColor"/>',
+  tree:'<path d="M12 3l-5 7h3l-4 6h12l-4-6h3z"/><path d="M12 16v5"/>',
+  palette:'<path d="M12 3a9 9 0 100 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.8 0-1 .8-1.6 1.8-1.6H17a4 4 0 004-4C21 6.5 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/>',
+  bowl:'<path d="M3 11h18a9 9 0 01-18 0z"/><path d="M8 7l1-4M12 7V3M16 7l-1-4"/>',
+  run:'<circle cx="14" cy="4.5" r="2"/><path d="M8 21l3-6 3 2v4M6 12l3-4 4 1 3 4h3"/>',
+  music:'<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  film:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
+};
+function ico(n,cls='ico'){return `<svg class="${cls}" viewBox="0 0 24 24">${I[n]||''}</svg>`}
+const SPARK='<svg viewBox="0 0 16 16"><path d="M4 7 L2 3 M8 5 L8 1 M12 7 L14 3" stroke="#20b29b" stroke-width="2" stroke-linecap="round" fill="none"/></svg>';
+const GLOGO='<svg viewBox="0 0 48 48" style="width:18px;height:18px"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.8 6C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.5 5.8c4.4-4 6.8-10 6.8-17.2z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.8-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.7l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>';
+const ARTS={
+  mugs:'<svg viewBox="0 0 200 120"><ellipse cx="100" cy="70" rx="90" ry="46" fill="#e8f3fd"/><g stroke="#14223d" stroke-width="2.2" stroke-linejoin="round"><path d="M58 52l34 6-5 40c-1 6-6 9-12 8l-12-2c-6-1-9-6-8-12z" fill="#20b29b"/><path d="M142 52l-34 6 5 40c1 6 6 9 12 8l12-2c6-1 9-6 8-12z" fill="#1f87ec"/><path d="M60 64c-9-2-14 4-13 10s7 9 13 8M140 64c9-2 14 4 13 10s-7 9-13 8" fill="none"/></g><path d="M100 24v12M86 28l5 9M114 28l-5 9" stroke="#20b29b" stroke-width="3" stroke-linecap="round"/></svg>',
+  climb:'<svg viewBox="0 0 80 80"><path d="M10 68L36 26l10 14 8-10 18 38z" fill="#bcdcf7"/><circle cx="34" cy="40" r="5" fill="#20b29b"/><path d="M34 45l-2 12M32 50l-8 4M34 47l8-6M32 57l-6 8M32 57l6 6" stroke="#14223d" stroke-width="3" stroke-linecap="round"/><circle cx="52" cy="22" r="5" fill="#1f87ec"/><path d="M52 27l-1 11M51 31l-8 5M52 30l6-8" stroke="#14223d" stroke-width="3" stroke-linecap="round"/></svg>'
+};
+
+/* ================= DATA ================= */
+const INTERESTS=[['Climbing','mountain'],['Coffee','coffee'],['Board games','dice'],['Hiking','tree'],['Art','palette'],['Food','bowl'],['Running','run'],['Music','music'],['Movies','film']];
+const ICON_FOR=Object.fromEntries(INTERESTS.map(([n,i])=>[n.toLowerCase(),i]));
+const ACTIVITIES=[
+  {id:'climb',verb:'go climbing',title:'Indoor climbing',short:'climbing',place:'Brooklyn Boulders',day:6,h:14,m:0,tags:['climbing'],icon:'mountain',g:['#3b82f6','#20b29b']},
+  {id:'coffee',verb:'grab coffee',title:'Coffee at a local cafe',short:'coffee',place:'Devoción, Williamsburg',day:0,h:11,m:0,tags:['coffee'],icon:'coffee',g:['#c7834f','#f3c07a']},
+  {id:'games',verb:'play board games',title:'Board game night',short:'board games',place:'The Uncommons',day:4,h:19,m:0,tags:['board games'],icon:'dice',g:['#7c5cff','#f1739a']},
+  {id:'hike',verb:'go for a hike',title:'Morning hike',short:'hiking',place:'Fort Tryon Park',day:6,h:9,m:0,tags:['hiking','running'],icon:'tree',g:['#20b29b','#9bd86a']},
+  {id:'art',verb:'check out the Brooklyn Museum',title:'Gallery afternoon',short:'art',place:'Brooklyn Museum',day:0,h:13,m:0,tags:['art'],icon:'palette',g:['#f17a5d','#f6c24f']},
+  {id:'ramen',verb:'grab ramen',title:'Ramen dinner',short:'food',place:'Ivan Ramen, LES',day:5,h:19,m:30,tags:['food'],icon:'bowl',g:['#e85d4a','#f39c5a']},
+  {id:'music',verb:'catch some live music',title:'Live music night',short:'music',place:'Union Pool',day:5,h:21,m:0,tags:['music'],icon:'music',g:['#1f2f57','#7c5cff']},
+];
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function fmtTime(a){let h=a.h%12||12;return `${DAYS[a.day]}, ${h}:${String(a.m).padStart(2,'0')} ${a.h<12?'AM':'PM'}`}
+function act(id){return ACTIVITIES.find(a=>a.id===id)}
+
+function daysAgo(n){const d=new Date();d.setDate(d.getDate()-n);return d.toISOString().slice(0,10)}
+function seedPeople(){return [
+  {id:uid(),name:'Alex Rivera',met:'Community Game Night',date:daysAgo(6),interests:['Climbing','Coffee','Board games','Hiking'],note:'We talked about trying climbing sometime.',consent:true},
+  {id:uid(),name:'Maya Chen',met:'Community Game Night',date:daysAgo(6),interests:['Coffee','Art','Climbing'],note:'Into gallery openings. Just moved from Boston.',consent:true},
+  {id:uid(),name:'Jordan Brooks',met:'Neighborhood meetup',date:daysAgo(15),interests:['Board games','Hiking'],note:'Runs a Catan group on Thursdays.',consent:true},
+]}
+function uid(){return Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4)}
+
+/* ---- storage (prototype: lives in this browser) ---- */
+const DB_KEY='nudge.users.v1', SES_KEY='nudge.session.v1';
+function loadDB(){try{return JSON.parse(localStorage.getItem(DB_KEY))||{}}catch{return {}}}
+function saveDB(db){localStorage.setItem(DB_KEY,JSON.stringify(db))}
+let user=null; // current account object
+/* ---- backend: Firebase when configured, otherwise this-device-only storage ---- */
+const FBCFG=window.NUDGE_CONFIG?.firebase;
+const FB=(FBCFG?.apiKey&&window.NudgeFirebase)?NudgeFirebase.start(FBCFG,{emulator:window.NUDGE_CONFIG.emulatorHost}):null;
+let saving=Promise.resolve();
+function persist(){
+  if(FB){saving=FB.save(user).catch(e=>{console.error(e);toast("Couldn't sync. Check your connection.")});return saving}
+  const db=loadDB();db[user.email]=user;saveDB(db);
+}
+const FB_ERRORS={
+  'auth/email-already-in-use':'An account with this email already exists. Try signing in.',
+  'auth/invalid-email':'Enter a valid email address.',
+  'auth/weak-password':'Password needs at least 8 characters.',
+  'auth/invalid-credential':'Wrong email or password. Try again.',
+  'auth/wrong-password':'Wrong email or password. Try again.',
+  'auth/user-not-found':'No account found for this email. Create one?',
+  'auth/too-many-requests':'Too many tries. Wait a minute and try again.',
+  'auth/network-request-failed':'No connection. Check your internet and try again.',
+  'auth/popup-closed-by-user':'Google sign-in was closed before it finished.',
+  'auth/cancelled-popup-request':'Google sign-in was closed before it finished.',
+  'auth/unauthorized-domain':'This website is not authorized in Firebase yet (Authentication > Settings > Authorized domains).',
+  'auth/operation-not-allowed':'This sign-in method is turned off in Firebase (Authentication > Sign-in method).',
+};
+function fbMsg(e){return FB_ERRORS[e?.code]||('Something went wrong'+(e?.code?` (${e.code})`:'')+'.')}
+function first(n){return (n||'').trim().split(/\s+/)[0]||n}
+
+async function hashPw(pw,salt){
+  const data=new TextEncoder().encode(salt+':'+pw);
+  if(window.crypto?.subtle){const b=await crypto.subtle.digest('SHA-256',data);return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+  let h=5381;for(const c of data)h=((h<<5)+h+c)|0;return 'f'+(h>>>0).toString(16); // fallback when not on https
+}
+
+/* ================= AUTH ================= */
+let mode='signin';
+const $=id=>document.getElementById(id);
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+function setMode(m){
+  mode=m;
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
+  $('nameField').style.display=m==='signup'?'block':'none';
+  $('authSubmit').textContent=m==='signup'?'Create account':'Sign in';
+  $('authTitle').textContent=sessionStorage.getItem('nudge.pendingConnect')?(m==='signup'?'Join Nudge to connect':'Sign in to connect'):(m==='signup'?'Join Nudge':'Welcome back');
+  $('aPw').autocomplete=m==='signup'?'new-password':'current-password';
+  $('forgotBtn').style.display=m==='signup'?'none':'flex';
+  $('authErr').textContent='';
+}
+$('pwToggle').onclick=()=>{const p=$('aPw');p.type=p.type==='password'?'text':'password';$('pwToggle').textContent=p.type==='password'?'Show':'Hide'};
+$('forgotBtn').onclick=async()=>{
+  const email=$('aEmail').value.trim();
+  if(!FB)return toast('Password reset needs the Firebase backend');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return $('authErr').textContent='Type your email above first, then tap Forgot password.';
+  try{await FB.resetPassword(email);toast('Reset link sent. Check your email.')}catch(e){$('authErr').textContent=fbMsg(e)}
+};
+$('authForm').onsubmit=async e=>{
+  e.preventDefault();
+  const err=$('authErr');err.textContent='';
+  const email=$('aEmail').value.trim().toLowerCase(), pw=$('aPw').value, name=$('aName').value.trim();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return err.textContent='Enter a valid email address.';
+  if(mode==='signup'&&!name)return err.textContent='Add your name so friends know who invited them.';
+  if(mode==='signup'&&pw.length<8)return err.textContent='Password needs at least 8 characters.';
+  if(mode==='signin'&&!pw)return err.textContent='Enter your password.';
+  if(FB){
+    const b=$('authSubmit');b.disabled=true;b.textContent='One sec…';
+    let msg='';
+    try{mode==='signup'?await FB.signUp(name,email,pw,seedPeople()):await FB.signIn(email,pw)} // onSession takes it from here
+    catch(e){msg=fbMsg(e)}
+    b.disabled=false;setMode(mode);$('authErr').textContent=msg;
+    return;
+  }
+  const db=loadDB();
+  if(mode==='signup'){
+    if(db[email])return err.textContent='An account with this email already exists. Try signing in.';
+    const salt=uid();
+    const u={email,name,provider:'email',salt,hash:await hashPw(pw,salt),picture:null,created:Date.now(),people:seedPeople(),plans:[]};
+    db[email]=u;saveDB(db);login(u,true);
+  }else{
+    const u=db[email];
+    if(!u)return err.textContent='No account found for this email. Create one?';
+    if(u.provider==='google'&&!u.hash)return err.textContent='This account uses Google. Tap "Continue with Google".';
+    if(await hashPw(pw,u.salt)!==u.hash)return err.textContent='Wrong password. Try again.';
+    login(u);
+  }
+};
+function googleUser(profile){
+  const db=loadDB();const email=profile.email.toLowerCase();
+  let u=db[email];
+  if(!u){u={email,name:profile.name||email.split('@')[0],provider:'google',picture:profile.picture||null,created:Date.now(),people:seedPeople(),plans:[]};db[email]=u;saveDB(db);login(u,true)}
+  else{if(profile.picture)u.picture=profile.picture;db[email]=u;saveDB(db);login(u)}
+}
+function demoGoogle(){
+  const name=$('gName').value.trim(),email=$('gEmail').value.trim();
+  if(!name)return $('gErr').textContent='Enter your name.';
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return $('gErr').textContent='Enter a valid Google email.';
+  closeSheet();googleUser({name,email});
+}
+function closeSheet(){$('gSheet').classList.remove('show')}
+$('gBtn').onclick=async()=>{
+  if(FB){$('authErr').textContent='';try{await FB.google(seedPeople())}catch(e){$('authErr').textContent=fbMsg(e)}return}
+  $('gErr').textContent='';$('gSheet').classList.add('show');setTimeout(()=>$('gName').focus(),50);
+};
+
+// Real Google Identity Services when a client ID is configured
+(function initGoogle(){
+  const cid=window.NUDGE_CONFIG?.googleClientId;
+  if(!cid||FB)return; // Firebase handles Google itself
+  const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
+  s.onload=()=>{
+    google.accounts.id.initialize({client_id:cid,callback:r=>{
+      try{const p=JSON.parse(decodeURIComponent(escape(atob(r.credential.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))));googleUser(p)}
+      catch(e){toast('Google sign-in failed')}
+    }});
+    const slot=$('gsiSlot');slot.innerHTML='';
+    google.accounts.id.renderButton(slot,{theme:'outline',size:'large',shape:'pill',text:'continue_with',width:Math.min(350,slot.clientWidth||350)});
+  };
+  document.head.appendChild(s);
+})();
+
+/* ================= CONNECTIONS ================= */
+const CONN={list:[],timer:null,pub:{}};
+const CARD_FIELDS=[['pronouns','Pronouns','user'],['birthday','Birthday','cal'],['phone','Phone','msg'],['instagram','Instagram','sparkle'],['email','Email','msg'],['neighborhood','Neighborhood','pin'],['work','Does','bulb'],['interests','Interests','sparkle'],['bio','About','msg']];
+function me(){return FB?.uid()}
+function incoming(){return CONN.list.filter(c=>c.toUid===me()&&c.status==='pending').sort((a,b)=>b.createdAt-a.createdAt)}
+function outgoing(){return CONN.list.filter(c=>c.fromUid===me()&&c.status==='pending').sort((a,b)=>b.createdAt-a.createdAt)}
+function connWith(uid){return CONN.list.filter(c=>c.participants.includes(uid)&&['pending','accepted'].includes(c.status))}
+function myLink(){return location.origin+location.pathname.replace(/index\.html$/,'')+'?c='+me()}
+function bdayMD(d){return d?new Date(d+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}):''}
+function publishPublic(){
+  const p=user.profile||{},sh=p.share||{},pub={name:user.name,picture:user.picture||null};
+  ['pronouns','bio','work'].forEach(k=>{if(sh[k]&&p[k])pub[k]=p[k]});
+  if(sh.interests&&p.interests?.length)pub.interests=p.interests;
+  FB.publishPublic(pub).catch(e=>console.warn('publish',e));
+}
+// Fields I have filled in that I could share
+function myShareable(){
+  const p=user.profile||{};
+  return CARD_FIELDS.map(([k,l,i])=>{let v=p[k];if(k==='interests')v=(v||[]).join(', ');if(k==='birthday')v=bdayMD(v);if(k==='instagram'&&v)v='@'+v;return {k,l,i,v}}).filter(x=>x.v);
+}
+function chooserHTML(id){
+  const f=myShareable(),sh=user.profile?.share||{};
+  if(!f.length)return `<p class="sub">Only your name will be shared. <a style="color:var(--blue);cursor:pointer" onclick="editProfile()">Add more to your profile</a></p>`;
+  return `<div class="chooser" id="${id}"><div class="crow"><div class="grow"><h3 style="font-size:13px">Name</h3><div class="v">${esc(user.name)}</div></div>${shareSw('name',true,true)}</div>`+
+    f.map(x=>`<div class="crow"><div class="grow"><h3 style="font-size:13px">${x.l}</h3><div class="v">${esc(x.v)}</div></div>${shareSw(x.k,!!sh[x.k],false)}</div>`).join('')+`</div>`;
+}
+function myCard(chooserId){
+  const p=user.profile||{},card={name:user.name,picture:user.picture||null};
+  const box=$(chooserId);if(!box)return card;
+  box.querySelectorAll('[data-share].on').forEach(el=>{const k=el.dataset.share;if(k==='name'||!p[k])return;
+    card[k]=k==='birthday'?bdayMD(p[k]):p[k]});
+  return card;
+}
+function cardRows(card){
+  const rows=[];
+  CARD_FIELDS.forEach(([k,l,i])=>{let v=card?.[k];if(!v||(Array.isArray(v)&&!v.length)||k==='bio')return;
+    let shown=esc(Array.isArray(v)?v.join(', '):v);
+    if(k==='phone')shown=`<a href="tel:${esc(String(v).replace(/[^\d+]/g,''))}">${esc(v)}</a>`;
+    if(k==='instagram')shown=`<a href="https://instagram.com/${encodeURIComponent(v)}" target="_blank" rel="noopener">@${esc(v)}</a>`;
+    if(k==='email')shown=`<a href="mailto:${esc(v)}">${esc(v)}</a>`;
+    rows.push(`<div class="row">${ico(i)}<span style="flex:1;color:var(--muted)">${l}</span><b style="text-align:right">${shown}</b></div>`)});
+  let h=rows.join('');
+  if(card?.bio)h+=`<p class="sub" style="margin-top:8px;font-style:italic">“${esc(card.bio)}”</p>`;
+  return h||'<p class="sub">Only their name was shared.</p>';
+}
+function metChips(ctx){
+  const t=[];if(ctx?.event)t.push(`${ico('users')}${esc(ctx.event)}`);if(ctx?.date)t.push(`${ico('cal')}${esc(shortDate(ctx.date))}`);if(ctx?.place)t.push(`${ico('pin')}${esc(ctx.place)}`);
+  return `<div class="metLine">${t.map(x=>`<span class="tag gray">${x}</span>`).join('')}</div>`;
+}
+function ctxFields(prefix,ctx={}){
+  return `<div class="field"><label for="${prefix}Event">Where did you meet?</label><input id="${prefix}Event" list="eventList" placeholder="e.g. Community Game Night" value="${esc(ctx.event||'')}"></div>
+  <div class="twoCol">
+  <div class="field" style="margin:0"><label for="${prefix}Date">Date</label><input id="${prefix}Date" type="date" value="${esc(ctx.date||new Date().toISOString().slice(0,10))}" max="${new Date().toISOString().slice(0,10)}"></div>
+  <div class="field" style="margin:0"><label for="${prefix}Place">Place</label><input id="${prefix}Place" placeholder="e.g. The Uncommons" value="${esc(ctx.place||'')}"></div></div>`;
+}
+function readCtx(prefix){return {event:$(prefix+'Event').value.trim(),date:$(prefix+'Date').value,place:$(prefix+'Place').value.trim()}}
+
+/* --- syncing --- */
+async function syncConnections(){
+  if(!FB||!user||!me())return;
+  try{CONN.list=await FB.listConnections()}catch(e){console.warn('sync',e);return}
+  let changed=false;
+  for(const c of CONN.list){
+    if(c.status!=='accepted'||user.people.some(p=>p.connId===c.id))continue;
+    const mine=c.fromUid===me(),other=mine?(c.toCard||{}):(c.fromCard||{}),otherUid=mine?c.toUid:c.fromUid;
+    user.people=user.people.filter(p=>p.uid!==otherUid);
+    user.people.unshift({id:'c_'+c.id,connId:c.id,uid:otherUid,name:other.name||'Friend',picture:other.picture||null,
+      met:c.context?.event||'',date:c.context?.date||'',place:c.context?.place||'',interests:other.interests||[],
+      note:'',theirNote:mine?(c.reply||''):(c.context?.note||''),card:other,consent:true,source:'nudge'});
+    changed=true;
+    if(mine)toast(`${first(other.name)} accepted your connection 🎉`);
+  }
+  if(changed)persist();
+  const n=incoming().length,b=$('navBadge');b.textContent=n;b.classList.toggle('show',n>0);
+  await syncInvites();
+  if(['home','people','connect','plans','confirmed'].includes(cur))RENDER[cur]();
+}
+function startConnSync(){stopConnSync();syncConnections();CONN.timer=setInterval(()=>{if(document.visibilityState==='visible')syncConnections()},15000)}
+function stopConnSync(){clearInterval(CONN.timer);CONN.timer=null}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user&&FB)syncConnections()});
+
+/* --- pending link from a scanned QR opened in the browser --- */
+function takePending(){
+  const c=sessionStorage.getItem('nudge.pendingConnect');if(!c||!user)return false;
+  sessionStorage.removeItem('nudge.pendingConnect');openPublic(c);return true;
+}
+
+/* --- connect hub --- */
+function openConnect(){
+  if(!FB)return toast('Connecting needs the Firebase backend turned on');
+  go('connect');
+}
+let cnMode='mine';
+function renderConnect(){
+  cnTab(cnMode,true);
+  $('cnName').textContent=user.name;
+  $('cnQR').innerHTML=window.NudgeQR?NudgeQR.svg(myLink()):'<p class="sub">QR unavailable</p>';
+  $('cnMid').innerHTML=avatar(user);
+  const inc=incoming(),out=outgoing();
+  $('cnIncoming').innerHTML=inc.length?inc.map(c=>`<div class="reqRow new" onclick="openRequest('${c.id}')">${avatar(c.fromCard||{name:'?'},'sm')}<div class="grow"><h3>${esc(c.fromCard?.name)}</h3><p class="tiny">Met at ${esc(c.context?.event||'—')} · ${metAgo(c.context?.date)}</p></div><span class="tag cream">Answer</span></div>`).join(''):'<p class="sub">No new requests.</p>';
+  $('cnSent').innerHTML=out.length?out.map(c=>`<div class="reqRow" onclick="openPublic('${c.toUid}')">${avatar({name:CONN.pub[c.toUid]?.name||'?',picture:CONN.pub[c.toUid]?.picture},'sm')}<div class="grow"><h3 data-pubname="${c.toUid}">${esc(CONN.pub[c.toUid]?.name||'…')}</h3><p class="tiny">Waiting for them to accept</p></div><span class="tag gray">Pending</span></div>`).join(''):'<p class="sub">Nothing waiting.</p>';
+  out.forEach(c=>{if(!CONN.pub[c.toUid])FB.getPublic(c.toUid).then(p=>{if(p){CONN.pub[c.toUid]=p;if(cur==='connect')renderConnect()}}).catch(()=>{})});
+}
+function cnTab(m,quiet){
+  cnMode=m;$('cnTabMine').classList.toggle('on',m==='mine');$('cnTabScan').classList.toggle('on',m==='scan');
+  $('cnMine').style.display=m==='mine'?'block':'none';$('cnScan').style.display=m==='scan'?'block':'none';
+  if(m==='scan')startScan();else stopScan();
+}
+async function shareMyLink(){
+  const url=myLink();
+  if(navigator.share){try{await navigator.share({title:'Connect on Nudge',text:`Let's connect on Nudge! – ${user.name}`,url});return}catch(e){if(e.name==='AbortError')return}}
+  copyMyLink();
+}
+async function copyMyLink(){try{await navigator.clipboard.writeText(myLink());toast('Link copied')}catch{prompt('Copy your link:',myLink())}}
+
+/* --- scanner --- */
+let scanStream=null,scanRaf=null,scanLast=0;
+async function startScan(){
+  const msg=$('cnMsg');
+  if(scanStream)return;
+  if(!navigator.mediaDevices?.getUserMedia){msg.innerHTML='Camera not available here.<br>Use a photo or paste their link below.';return}
+  msg.innerHTML='Starting camera…';
+  try{
+    scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+    if(cur!=='connect'||cnMode!=='scan'){stopScan();return}
+    const v=$('cnVideo');v.srcObject=scanStream;await v.play();
+    msg.innerHTML='';$('cnFrame').style.display='block';
+    const loop=t=>{scanRaf=requestAnimationFrame(loop);if(t-scanLast<200||v.readyState<2)return;scanLast=t;
+      const txt=readFrom(v,v.videoWidth,v.videoHeight);if(txt){stopScan();handleScanned(txt)}};
+    scanRaf=requestAnimationFrame(loop);
+  }catch(e){msg.innerHTML=`Couldn't open the camera${e.name==='NotAllowedError'?' (permission denied)':''}.<br>Use a photo or paste their link below.`}
+}
+function stopScan(){
+  cancelAnimationFrame(scanRaf);scanRaf=null;
+  if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null}
+  const v=$('cnVideo');if(v)v.srcObject=null;const f=$('cnFrame');if(f)f.style.display='none';
+}
+function readFrom(src,w,h){
+  if(!w||!h||!window.NudgeQR)return null;
+  const scale=Math.min(1,640/Math.max(w,h)),c=$('cnCanvas');c.width=Math.round(w*scale);c.height=Math.round(h*scale);
+  const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,c.width,c.height);
+  return NudgeQR.read(x.getImageData(0,0,c.width,c.height));
+}
+$('cnFile').addEventListener('change',e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const img=new Image();img.onload=()=>{const t=readFrom(img,img.naturalWidth,img.naturalHeight);URL.revokeObjectURL(img.src);t?handleScanned(t):toast("Couldn't find a QR code in that photo")};
+  img.src=URL.createObjectURL(f);
+});
+function handleScanned(text){
+  text=(text||'').trim();let uid=null;
+  try{uid=new URL(text).searchParams.get('c')}catch{}
+  if(!uid&&/^[A-Za-z0-9]{20,40}$/.test(text))uid=text;
+  if(!uid){toast("That isn't a Nudge code");if(cnMode==='scan'&&cur==='connect')setTimeout(startScan,800);return}
+  openPublic(uid);
+}
+
+/* --- someone's public profile + send request --- */
+function openPublic(uid){if(!FB)return toast('Connecting needs the Firebase backend');sel.viewUid=uid;go('viewProfile')}
+async function renderViewProfile(){
+  const uid=sel.viewUid,B=$('vpBody');
+  if(uid===me()){B.innerHTML=`<div class="empty"><h2>That's your code 🙂</h2><p class="sub">Show it to someone else so they can scan it.</p><button class="btn soft" onclick="back()">Go back</button></div>`;return}
+  B.innerHTML='<div class="empty"><p class="sub">Loading profile…</p></div>';
+  let p=CONN.pub[uid];
+  if(!p){try{p=await FB.getPublic(uid)}catch(e){console.warn(e)}if(p)CONN.pub[uid]=p}
+  if(cur!=='viewProfile'||sel.viewUid!==uid)return;
+  if(!p){B.innerHTML=`<div class="empty"><h2>Profile not found</h2><p class="sub">This code may be old, or the person hasn't finished setting up Nudge yet.</p><button class="btn soft" onclick="back()">Go back</button></div>`;return}
+  const f=first(p.name),ex=connWith(uid),acc=ex.find(c=>c.status==='accepted'),theirs=ex.find(c=>c.status==='pending'&&c.fromUid===uid),mineP=ex.find(c=>c.status==='pending'&&c.fromUid===me());
+  let head=`<div style="text-align:center;margin:4px 0 16px">${`<div style="display:flex;justify-content:center">${avatar(p,'lg')}</div>`}<h1 style="margin-top:10px;font-size:26px">${esc(p.name)}</h1>
+    ${p.pronouns?`<p class="sub">${esc(p.pronouns)}</p>`:''}${p.work?`<p class="sub">${esc(p.work)}</p>`:''}
+    ${p.bio?`<p class="sub" style="margin-top:8px;font-style:italic">“${esc(p.bio)}”</p>`:''}
+    ${p.interests?.length?`<div class="chips" style="justify-content:center;margin-top:10px">${p.interests.map(i=>`<span class="tag">${ico(ICON_FOR[i.toLowerCase()]||'sparkle')}${esc(i)}</span>`).join('')}</div>`:''}</div>`;
+  if(acc){const pp=user.people.find(x=>x.connId===acc.id);B.innerHTML=head+`<div class="card" style="text-align:center"><div class="check"><span>${ico('check')}</span></div><h2>You're connected</h2><p class="sub">You and ${esc(f)} are connected on Nudge.</p>${pp?`<button class="btn primary" style="margin-top:12px" onclick="openPerson('${pp.id}')">View ${esc(f)}</button>`:''}</div>`;return}
+  if(theirs){B.innerHTML=head+`<div class="card" style="text-align:center"><h2>${esc(f)} already sent you a request</h2><button class="btn primary" style="margin-top:12px" onclick="openRequest('${theirs.id}')">See request</button></div>`;return}
+  if(mineP){B.innerHTML=head+`<div class="card" style="text-align:center"><h2>Request sent</h2><p class="sub">Waiting for ${esc(f)} to accept.</p><button class="btn link" onclick="cancelReq('${mineP.id}')">Cancel request</button></div>`;return}
+  B.innerHTML=head+`<h2>Connect with ${esc(f)}?</h2><p class="sub" style="margin-top:2px">Add a little context so ${esc(f)} remembers you. You'll both see it.</p>
+    ${ctxFields('vp')}
+    <div class="field"><label for="vpNote">A note so they remember you</label><textarea id="vpNote" maxlength="300" placeholder="e.g. Hey! I'm the one who wanted to try climbing gyms."></textarea></div>
+    <div class="card shareCard"><div class="cardTitle">${ico('lock')}What you'll share with ${esc(f)}</div>${chooserHTML('vpShare')}<p class="tiny" style="margin-top:6px">${esc(f)} sees this right away. You'll see their details once they accept.</p></div>
+    <div class="err" id="vpErr"></div>
+    <div class="footer"><button class="btn primary" id="vpSend" onclick="sendConnect()">Send request<span class="arrow">${ico('arrowR')}</span></button></div>`;
+}
+async function sendConnect(){
+  const ctx=readCtx('vp');ctx.note=$('vpNote').value.trim();
+  if(!ctx.event)return $('vpErr').textContent='Add where you met so they remember you.';
+  const b=$('vpSend');b.disabled=true;b.firstChild.textContent='Sending…';
+  try{await FB.sendRequest(sel.viewUid,ctx,myCard('vpShare'));toast('Request sent ✓');await syncConnections();renderViewProfile()}
+  catch(e){console.error(e);$('vpErr').textContent=e.code==='permission-denied'?'Not allowed. Make sure the latest Firestore rules are published.':"Couldn't send. Check your connection.";b.disabled=false;b.firstChild.textContent='Send request'}
+}
+async function cancelReq(id){try{await FB.cancelRequest(id);await syncConnections();toast('Request canceled');if(cur==='viewProfile')renderViewProfile()}catch(e){toast("Couldn't cancel")}}
+
+/* --- incoming request --- */
+function openRequest(id){sel.req=id;go('request')}
+function renderRequest(){
+  const c=CONN.list.find(x=>x.id===sel.req),B=$('rqBody');
+  if(!c||c.status!=='pending'){B.innerHTML=`<div class="empty"><h2>This request is no longer open</h2><button class="btn soft" onclick="go('home')">Home</button></div>`;return}
+  const fc=c.fromCard||{},f=first(fc.name);
+  B.innerHTML=`<div style="text-align:center;margin-bottom:14px"><div style="display:flex;justify-content:center">${avatar(fc,'lg')}</div><h1 style="margin-top:10px;font-size:26px">${esc(fc.name)} wants to connect</h1><p class="sub">Sent ${c.createdAt?metAgo(new Date(c.createdAt).toISOString().slice(0,10)):'recently'}</p></div>
+    ${c.context?.note?`<div class="who">${esc(f)} says</div><div class="note">${esc(c.context.note)}</div>`:''}
+    <div class="card" style="margin-top:12px"><div class="cardTitle">${ico('pin')}How you met</div><p class="tiny">${esc(f)} filled this in. Fix anything that's off, and you'll both see the same details.</p>${ctxFields('rq',c.context)}</div>
+    <div class="card shareCard"><div class="cardTitle">${ico('users')}${esc(f)} is sharing</div>${cardRows(fc)}</div>
+    <h2 style="margin-top:18px">Do you want to connect with ${esc(f)}?</h2>
+    <div class="card shareCard" style="margin-top:10px"><div class="cardTitle">${ico('lock')}What you'll share back</div>${chooserHTML('rqShare')}</div>
+    <div class="field"><label for="rqReply">Reply <span class="tiny">(optional)</span></label><textarea id="rqReply" maxlength="300" placeholder="e.g. Of course! Great meeting you."></textarea></div>
+    <div class="err" id="rqErr"></div>
+    <div class="footer stack"><button class="btn primary" id="rqYes" onclick="answerReq(true)">Yes, connect<span class="arrow">${ico('arrowR')}</span></button><button class="btn soft" id="rqNo" onclick="answerReq(false)">Not now</button></div>`;
+}
+async function answerReq(yes){
+  const c=CONN.list.find(x=>x.id===sel.req);if(!c)return;
+  if(!yes){const b=$('rqNo');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to decline';return}}
+  const ctx={...readCtx('rq'),note:c.context?.note||''};
+  if(yes&&!ctx.event)return $('rqErr').textContent='Add where you met.';
+  ['rqYes','rqNo'].forEach(i=>$(i).disabled=true);
+  try{
+    await FB.respond(c.id,yes?'accepted':'declined',yes?myCard('rqShare'):null,ctx,$('rqReply').value.trim());
+    await syncConnections();
+    if(yes){const p=user.people.find(x=>x.connId===c.id);toast(`You and ${first(c.fromCard?.name)} are connected 🎉`);hist=['home'];if(p){sel.person=p.id;go('personDetail',false)}else go('people',false)}
+    else{toast('Request declined');hist=[];go('home')}
+  }catch(e){console.error(e);$('rqErr').textContent=e.code==='permission-denied'?'Not allowed. Make sure the latest Firestore rules are published.':"Couldn't answer. Check your connection.";['rqYes','rqNo'].forEach(i=>$(i).disabled=false)}
+}
+
+/* --- person detail --- */
+function openPerson(id){sel.person=id;go('personDetail')}
+function renderPersonDetail(){
+  const p=person(sel.person);if(!p)return go('people');
+  const f=first(p.name);
+  $('pdBody').innerHTML=`<div style="text-align:center;margin-bottom:14px"><div style="display:flex;justify-content:center">${avatar(p,'lg')}</div><h1 style="margin-top:10px;font-size:26px">${esc(p.name)}</h1>
+    ${p.card?.pronouns?`<p class="sub">${esc(p.card.pronouns)}</p>`:''}
+    <span class="tag ${p.source==='nudge'?'':'gray'}" style="margin-top:8px">${p.source==='nudge'?ico('check')+'Connected on Nudge':ico('user')+'Saved by you'}</span></div>
+    <div class="card"><div class="cardTitle">${ico('pin')}How you met</div>${p.met?metChips({event:p.met,date:p.date,place:p.place}):'<p class="sub">No details yet.</p>'}
+      ${p.theirNote?`<div class="who" style="margin-top:12px">${esc(f)}'s note</div><div class="note">${esc(p.theirNote)}</div>`:''}
+      ${p.note?`<div class="who" style="margin-top:12px">Your private note</div><p class="sub">${esc(p.note)}</p>`:''}</div>
+    <div class="card shareCard"><div class="cardTitle">${ico('users')}${p.card?`What ${esc(f)} shared`:'Interests'}</div>${p.card?cardRows(p.card):((p.interests||[]).length?`<div class="chips">${p.interests.map(i=>`<span class="tag">${esc(i)}</span>`).join('')}</div>`:'<p class="sub">None saved.</p>')}</div>`;
+}
+
+/* ================= PROFILE + ONBOARDING ================= */
+const PFIELDS=[
+  {k:'name',label:'Name',icon:'user',type:'text',ph:'First and last name',share:true,locked:true,hint:'Always shared so people know who you are.'},
+  {k:'pronouns',label:'Pronouns',icon:'user',type:'text',ph:'e.g. she/her',share:true},
+  {k:'birthday',label:'Birthday',icon:'cal',type:'date',share:false,hint:'If shared, people only see the month and day, never the year.'},
+  {k:'phone',label:'Phone number',icon:'msg',type:'tel',ph:'(555) 123-4567',share:false},
+  {k:'instagram',label:'Instagram',icon:'sparkle',type:'text',ph:'@yourhandle',share:true},
+  {k:'email',label:'Email',icon:'msg',type:'email',ph:'',share:false,hint:'The email you signed up with.'},
+  {k:'neighborhood',label:'Neighborhood',icon:'pin',type:'text',ph:'e.g. Williamsburg, Brooklyn',share:true},
+  {k:'work',label:'What you do',icon:'bulb',type:'text',ph:'e.g. Product designer, grad student',share:true},
+  {k:'bio',label:'About me',icon:'msg',type:'textarea',ph:'A line or two about you, e.g. New to NYC, always down for climbing or a good coffee spot.',share:true,max:200},
+];
+let onbMode='onboard'; // 'onboard' (after sign-up) or 'edit' (from Profile)
+let lpChoice=null;
+const LAUNCH_OPTS=[
+  {v:'yes',t:'Yes, sign me up',d:"I'd pay $10/month when it launches"},
+  {v:'payPerUse',t:"I'd rather pay per use",d:'About $5 each time I plan a meetup'},
+  {v:'maybe',t:'Maybe',d:'I need to try it more first'},
+  {v:'no',t:'No thanks',d:"I wouldn't pay for this"},
+];
+function needsProfile(u){return !u.profile?.completed}
+function needsLaunch(u){return !u.launch?.choice}
+function routeAfterLogin(){
+  hist=[];
+  if(needsProfile(user)){onbMode='onboard';go('onbIntro');return true}
+  if(needsLaunch(user)){onbMode='onboard';go('onbPrice');return true}
+  if(takePending())return true;
+  return false;
+}
+function shareSw(k,on,locked){return `<span class="share ${on?'on':''} ${locked?'locked':''}" data-share="${k}" ${locked?'':'onclick="this.classList.toggle(\'on\');this.querySelector(\'.lbl\').textContent=this.classList.contains(\'on\')?\'Shared\':\'Private\'"'}><span class="lbl">${on?'Shared':'Private'}</span><span class="sw"></span></span>`}
+function renderOnbProfile(){
+  const p=user.profile||{},sh=p.share||{};
+  const val=k=>k==='name'?(p.name||user.name||''):k==='email'?(p.email||user.email||''):(p[k]||'');
+  const edit=onbMode==='edit';
+$('opSteps').style.display=edit?'none':'flex';$('opSignOut').style.display=edit?'none':'flex';
+  $('opTitle').textContent=edit?'Edit profile':'Set up your profile';
+  $('opSave').innerHTML=(edit?'Save changes':'Continue')+`<span class="arrow">${ico('arrowR')}</span>`;
+  $('opFields').innerHTML=PFIELDS.map(f=>{
+    const on=f.locked?true:(f.k in sh?sh[f.k]:f.share);
+    const input=f.type==='textarea'?`<textarea id="pf_${f.k}" maxlength="${f.max||300}" placeholder="${esc(f.ph)}">${esc(val(f.k))}</textarea>`
+      :`<input id="pf_${f.k}" type="${f.type}" placeholder="${esc(f.ph)}" value="${esc(val(f.k))}" ${f.k==='email'&&FB?'readonly':''} ${f.type==='tel'?'inputmode="tel" autocomplete="tel"':''} ${f.k==='name'?'autocomplete="name"':''} ${f.type==='date'?`max="${new Date().toISOString().slice(0,10)}"`:''}>`;
+    return `<div class="pfield"><div class="head"><label for="pf_${f.k}">${ico(f.icon)}${f.label}${f.k==='name'?'':' <span class="tiny">(optional)</span>'}</label>${shareSw(f.k,on,f.locked)}</div>${input}${f.hint?`<div class="hint">${f.hint}</div>`:''}</div>`;
+  }).join('');
+  const mine=(p.interests||[]).map(x=>x.toLowerCase());
+  $('opInterests').innerHTML=INTERESTS.map(([n,i])=>`<button type="button" class="chip ${mine.includes(n.toLowerCase())?'on':''}" onclick="this.classList.toggle('on')" data-v="${n}">${ico(i)}${n}</button>`).join('');
+  $('opInterestsShare').innerHTML=shareSw('interests','interests' in sh?sh.interests:true,false);
+  $('opErr').textContent='';
+}
+function saveOnbProfile(){
+  const v={};PFIELDS.forEach(f=>v[f.k]=$('pf_'+f.k).value.trim());
+  const err=$('opErr');err.textContent='';
+  if(!v.name)return err.textContent='Add your name.';
+  if(v.instagram){v.instagram=v.instagram.replace(/^@+/,'').replace(/^https?:\/\/(www\.)?instagram\.com\//i,'').replace(/\/.*$/,'');
+    if(!/^[A-Za-z0-9._]{1,30}$/.test(v.instagram))return err.textContent='Instagram handles use only letters, numbers, periods and underscores.'}
+  if(v.phone&&v.phone.replace(/\D/g,'').length<7)return err.textContent='That phone number looks too short.';
+  if(v.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email))return err.textContent='Enter a valid email.';
+  if(v.birthday&&v.birthday>new Date().toISOString().slice(0,10))return err.textContent='Birthday can’t be in the future.';
+  const share={};document.querySelectorAll('#onbProfile [data-share]').forEach(el=>share[el.dataset.share]=el.classList.contains('on'));
+  share.name=true;
+  const interests=[...$('opInterests').querySelectorAll('.chip.on')].map(c=>c.dataset.v);
+  user.profile={...v,interests,share,completed:true,updatedAt:new Date().toISOString()};
+  user.name=v.name;persist();if(FB)publishPublic();
+  if(onbMode==='edit'){toast('Profile saved ✓');back();return}
+  go('onbPrice');
+}
+function renderOnbPrice(){
+  lpChoice=user.launch?.choice||null;$('lpNote').value=user.launch?.note||'';$('lpErr').textContent='';
+  $('lpSteps').style.display=onbMode==='edit'?'none':'flex';
+  $('lpSave').innerHTML=(onbMode==='edit'?'Save answer':'Finish')+`<span class="arrow">${ico('arrowR')}</span>`;
+  drawChoices();
+}
+function drawChoices(){
+  $('lpChoices').innerHTML=LAUNCH_OPTS.map(o=>`<div class="choice ${o.v===lpChoice?'sel':''}" onclick="lpChoice='${o.v}';drawChoices()"><div class="grow"><h3>${o.t}</h3><div class="tiny" style="margin-top:2px">${o.d}</div></div><div class="radio">${ico('check')}</div></div>`).join('');
+}
+function saveLaunch(){
+  if(!lpChoice)return $('lpErr').textContent='Pick one answer to finish.';
+  user.launch={choice:lpChoice,note:$('lpNote').value.trim(),price:10,answeredAt:new Date().toISOString()};persist();
+  if(onbMode==='edit'){toast('Answer saved ✓');back();return}
+  hist=[];go('home');toast(`You're all set, ${first(user.name)}!`);takePending();
+}
+function introNext(){if(onbMode==='edit')return back();go('onbProfile')}
+function showIntro(){onbMode='edit';go('onbIntro')}
+function editProfile(){onbMode='edit';go('onbProfile')}
+function editLaunch(){onbMode='edit';go('onbPrice')}
+function sharedView(u){
+  const p=u.profile||{},sh=p.share||{},rows=[];
+  const add=(icon,label,val)=>val&&rows.push(`<div class="row">${ico(icon)}<span style="flex:1;color:var(--muted)">${label}</span><b>${esc(val)}</b></div>`);
+  add('user','Name',p.name||u.name);
+  if(sh.pronouns)add('user','Pronouns',p.pronouns);
+  if(sh.birthday&&p.birthday)add('cal','Birthday',new Date(p.birthday+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}));
+  if(sh.phone)add('msg','Phone',p.phone);
+  if(sh.instagram&&p.instagram)add('sparkle','Instagram','@'+p.instagram);
+  if(sh.email)add('msg','Email',p.email);
+  if(sh.neighborhood)add('pin','Neighborhood',p.neighborhood);
+  if(sh.work)add('bulb','Does',p.work);
+  if(sh.interests&&p.interests?.length)add('sparkle','Interests',p.interests.join(', '));
+  let html=rows.join('');
+  if(sh.bio&&p.bio)html+=`<p class="sub" style="margin-top:8px;font-style:italic">“${esc(p.bio)}”</p>`;
+  const hidden=PFIELDS.filter(f=>!f.locked&&p[f.k]&&!sh[f.k]).map(f=>f.label.toLowerCase());
+  if(hidden.length)html+=`<p class="tiny" style="margin-top:8px">${ico('lock','ico" style="width:12px;height:12px')} Private: ${hidden.join(', ')}</p>`;
+  return html;
+}
+
+function login(u,isNew){
+  user=u;if(!FB)localStorage.setItem(SES_KEY,u.email);
+  if(FB){if(user.profile?.completed)publishPublic();startConnSync()}
+  $('aPw').value='';
+  if(routeAfterLogin())return;
+  hist=[];go('home');
+  toast(isNew?`Welcome to Nudge, ${first(u.name)}!`:`Welcome back, ${first(u.name)}`);
+}
+async function signOut(){
+  stopConnSync();CONN.list=[];INV.list=[];
+  if(FB){await saving;await FB.signOut()}
+  localStorage.removeItem(SES_KEY);user=null;
+  if(window.google?.accounts?.id)google.accounts.id.disableAutoSelect();
+  hist=[];setMode('signin');go('auth');
+}
+function resetData(withDemo){
+  user.people=withDemo?seedPeople():[];user.plans=[];persist();renderProfile();toast(withDemo?'Demo people loaded':'Cleared. Save your first connection!');
+}
+
+/* ================= NAV ================= */
+let hist=[],cur='loading';
+const TABS=['home','activities','people','plans'];
+function go(id,push=true){
+  if(id!=='auth'&&!user)id='auth';
+  if(cur==='connect'&&id!=='connect')stopScan();
+  if(push&&cur&&cur!==id)hist.push(cur);
+  if(TABS.includes(id))hist=[];
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  $(id).classList.add('active');$(id).scrollTop=0;cur=id;
+  $('nav').classList.toggle('hidden',!TABS.includes(id));
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.target===id));
+  (RENDER[id]||(()=>{}))();
+}
+function back(){const p=hist.pop();go(p||'home',false)}
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(window.tt);window.tt=setTimeout(()=>t.classList.remove('show'),2000)}
+
+/* ================= HELPERS ================= */
+const COLORS=[['#1f87ec','#20b29b'],['#f17a5d','#f6c24f'],['#7c5cff','#1f87ec'],['#20b29b','#9bd86a'],['#e85d8a','#f39c5a'],['#14223d','#3b6fd8']];
+function avatar(p,cls=''){
+  if(p.picture)return `<div class="avatar ${cls}"><img src="${esc(p.picture)}" alt="" referrerpolicy="no-referrer"></div>`;
+  let h=0;for(const c of p.name||'?')h=(h*31+c.charCodeAt(0))>>>0;const [a,b]=COLORS[h%COLORS.length];
+  const ini=(p.name||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
+  return `<div class="avatar ${cls}" style="background:linear-gradient(135deg,${a},${b})">${esc(ini)}</div>`;
+}
+function art(a,cls){return `<div class="art ${cls}" style="background:linear-gradient(135deg,${a.g[0]},${a.g[1]})"><svg class="dots" viewBox="0 0 100 60" preserveAspectRatio="none"><g fill="#fff">${[...Array(14)].map((_,i)=>`<circle cx="${(i*37)%100}" cy="${(i*23)%60}" r="${1+(i%3)}"/>`).join('')}</g></svg><svg class="big" viewBox="0 0 24 24">${I[a.icon]}</svg></div>`}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function shared(p,a){const pi=p.interests.map(x=>x.toLowerCase());return a.tags.filter(t=>pi.includes(t))}
+function ideasFor(p){return [...ACTIVITIES].sort((x,y)=>shared(p,y).length-shared(p,x).length)}
+function person(id){return user.people.find(p=>p.id===id)}
+function metAgo(d){if(!d)return '';const n=Math.round((Date.now()-new Date(d+'T12:00'))/864e5);return n<=0?'today':n===1?'yesterday':n<7?`${n} days ago`:n<14?'last week':`${Math.round(n/7)} weeks ago`}
+function shortDate(d){return d?new Date(d+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}):''}
+function hydrate(root=document){
+  root.querySelectorAll('[data-i]').forEach(el=>{if(!el.dataset.done){el.innerHTML=ico(el.dataset.i)+el.innerHTML;el.dataset.done=1}});
+  root.querySelectorAll('[data-spark]').forEach(el=>el.innerHTML=SPARK);
+  root.querySelectorAll('[data-glogo]').forEach(el=>el.innerHTML=GLOGO);
+  root.querySelectorAll('[data-art]').forEach(el=>el.innerHTML=ARTS[el.dataset.art]);
+}
+function actBlock(a,cls='thumb'){return `<div class="actCard">${art(a,cls)}<div class="info"><h3>${esc(a.title)}</h3><div class="line">${ico('cal')}${fmtTime(a)}</div><div class="line">${ico('pin')}${esc(a.place)}</div></div></div>`}
+
+/* ================= STATE FOR FLOWS ================= */
+const sel={person:null,act:null,ideaIdx:0,plan:null};
+
+/* ================= RENDERERS ================= */
+const RENDER={
+  home(){
+    $('homeAvatar').innerHTML=user.picture?`<img src="${esc(user.picture)}" style="width:100%;height:100%;border-radius:50%" referrerpolicy="no-referrer">`:ico('user');
+    $('hello').textContent=`Hi ${first(user.name)} 👋`;
+    const inc=incoming(),ii=incomingInvites();
+    $('reqSlot').innerHTML=(ii.length?`<div class="reqBanner" onclick="openInviteIn('${ii[0].id}')">${avatar(invPerson(ii[0]),'sm')}<div style="flex:1"><h3>${esc(first(invPerson(ii[0]).name))} invited you${ii.length>1?` <span class="tiny">+${ii.length-1} more</span>`:''}</h3><p class="tiny">${esc(ii[0].activity?.title||'')} · tap to accept or decline</p></div>${ico('chevL','ico" style="transform:rotate(180deg)')}</div>`:'')+(inc.length?`<div class="reqBanner" onclick="openRequest('${inc[0].id}')">${avatar(inc[0].fromCard||{name:'?'},'sm')}<div style="flex:1"><h3>${esc(first(inc[0].fromCard?.name))} wants to connect${inc.length>1?` <span class="tiny">+${inc.length-1} more</span>`:''}</h3><p class="tiny">Met at ${esc(inc[0].context?.event||'an event')} · tap to answer</p></div>${ico('chevL','ico" style="transform:rotate(180deg)')}</div>`:'');
+    const planned=new Set(user.plans.map(p=>p.personId));
+    const cand=user.people.filter(p=>!planned.has(p.id)).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
+    const slot=$('nudgeSlot');
+    if(!user.people.length){
+      slot.innerHTML=`<div class="nudgeCard empty"><div data-art="mugs" style="width:160px;height:96px;margin:auto"></div><h2 style="margin-top:8px">Met someone new?</h2><p class="sub">Save them right after an event and Nudge will help you plan meeting #2.</p><button class="btn primary" onclick="startSave()">Save a connection<span class="arrow">${ico('arrowR')}</span></button></div>`;
+    }else if(!cand){
+      slot.innerHTML=`<div class="nudgeCard empty"><h2>You're all caught up 🎉</h2><p class="sub">Every connection has a plan. Save someone new after your next event.</p><button class="btn soft" onclick="go('plans')">View plans</button></div>`;
+    }else{
+      const a=ideasFor(cand)[0],s=shared(cand,a);
+      slot.innerHTML=`<div class="nudgeCard">
+        <div class="nudgeTop">${avatar(cand,'lg')}<div class="nudgeArt">${ARTS.climb}</div></div>
+        <h1 style="font-size:24px">Time to reconnect?</h1>
+        <p style="font-weight:600;margin-top:6px;font-size:14px;color:var(--navy)">You met ${esc(first(cand.name))} at ${esc(cand.met)} ${metAgo(cand.date)}.</p>
+        <p class="sub" style="margin-top:4px">You seemed to hit it off. Why not plan a second meetup?</p></div>
+        <div class="card" style="margin-top:10px"><div class="cardTitle">${ico('sparkle')}Suggested activity</div>${actBlock(a)}${s.length?`<span class="tag blue" style="margin-top:10px">${ico('mountain')}Based on your shared interests</span>`:''}</div>
+        <div class="stack" style="margin-top:12px"><button class="btn primary" onclick="sel.person='${cand.id}';sel.act='${a.id}';toInvite()">Invite ${esc(first(cand.name))}<span class="arrow">${ico('arrowR')}</span></button><button class="btn soft" onclick="sel.person='${cand.id}';sel.ideaIdx=0;go('personplan')">See more ideas</button></div>`;
+    }
+    $('homePeople').innerHTML=user.people.length?`<div class="card" style="padding:4px 14px">${user.people.slice(0,3).map(p=>`<div style="display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer" onclick="openPerson('${p.id}')">${avatar(p,'sm')}<div style="flex:1;min-width:0"><h3>${esc(p.name)}</h3><p class="tiny">${esc(p.met)}${(p.interests||[]).length?' · '+esc(p.interests.slice(0,3).join(', ')):''}</p></div>${ico('chevL','ico" style="transform:rotate(180deg);color:#c3cad5')}</div>`).join('')}</div>`:`<p class="sub">No one saved yet.</p>`;
+    $('homePeople').querySelectorAll('.card > div:last-child').forEach(d=>d.style.borderBottom='0');
+    hydrate(slot);
+  },
+  people(){
+    const L=$('peopleList');
+    if(!user.people.length){L.innerHTML=`<div class="empty"><p class="sub">No connections yet.</p><button class="btn primary" onclick="startSave()">Save your first connection</button></div>`;$('peopleFooter').style.display='none';return}
+    $('peopleFooter').style.display='';
+    if(!person(sel.person))sel.person=user.people[0].id;
+    L.innerHTML=user.people.map(p=>`<div class="option ${p.id===sel.person?'sel':''}" onclick="sel.person='${p.id}';RENDER.people()">${avatar(p)}<div class="grow"><h3>${esc(first(p.name))}</h3><div class="meta">Met at ${esc(p.met)}${p.source==='nudge'?' · on Nudge':''}</div><div class="interests">${esc((p.interests||[]).join(', '))}</div></div><button class="iconBtn" style="width:32px;height:32px;flex:none" onclick="event.stopPropagation();openPerson('${p.id}')" aria-label="Details">${ico('user')}</button><div class="radio">${ico('check')}</div></div>`).join('');
+    $('peopleCta').textContent=`Find activities with ${first(person(sel.person).name)}`;
+  },
+  personplan(){
+    const p=person(sel.person);if(!p)return go('people');
+    const ideas=ideasFor(p),a=ideas[sel.ideaIdx%ideas.length],s=shared(p,a);sel.act=a.id;
+    $('ppTitle').textContent=`Plans with ${first(p.name)}`;
+    $('ppSub').textContent=`You chose ${first(p.name)}`;
+    $('ppBanner').textContent=s.length?`You both mentioned ${s[0]}`:`Something new to try together`;
+    $('ppArt').innerHTML=art(a,'hero');
+    $('ppAct').textContent=`Try ${a.title.charAt(0).toLowerCase()+a.title.slice(1)}`;
+    $('ppWhen').innerHTML=ico('cal')+fmtTime(a);$('ppWhere').innerHTML=ico('pin')+esc(a.place);
+    const other=p.interests.map(x=>x.toLowerCase()).filter(x=>!a.tags.includes(x));
+    $('ppOther').textContent=other.length?`Other shared interests: ${other.join(', ')}`:'';
+    $('ppInvite').textContent=`Invite ${first(p.name)}`;
+  },
+  activities(){
+    if(!sel.act)sel.act=ACTIVITIES[0].id;
+    $('actList').innerHTML=ACTIVITIES.map(a=>{
+      const n=user.people.filter(p=>shared(p,a).length).length;
+      if(a.id===sel.act)return `<div class="option sel" style="flex-direction:column;align-items:stretch" onclick="sel.act='${a.id}';RENDER.activities()">${art(a,'hero')}<div style="display:flex;align-items:flex-end;gap:10px;margin-top:10px"><div style="flex:1">${`<h3>${esc(a.title)}</h3><div class="line">${ico('cal')}${fmtTime(a)}</div><div class="line">${ico('pin')}${esc(a.place)}</div>`}</div><div style="text-align:center"><div class="radio" style="margin:auto">${ico('check')}</div><div class="tiny" style="margin-top:3px">Selected</div></div></div></div>`;
+      return `<div class="option" onclick="sel.act='${a.id}';RENDER.activities()"><div class="optIcon">${ico(a.icon)}</div><div class="grow"><h3 style="font-size:14px">${esc(a.title)}</h3>${n?`<div class="meta">${n} ${n>1?'connections share':'connection shares'} this interest</div>`:''}</div><div class="radio">${ico('check')}</div></div>`;
+    }).join('');
+  },
+  friend(){
+    const a=act(sel.act);
+    $('cfAct').innerHTML=`<div class="actCard">${art(a,'mini')}<div class="info"><h3>${esc(a.title)}</h3><div class="line">${ico('cal')}${fmtTime(a)}</div></div></div>`;
+    const list=[...user.people].sort((x,y)=>shared(y,a).length-shared(x,a).length);
+    if(!list.length){$('cfList').innerHTML=`<div class="empty"><p class="sub">Save a connection first.</p><button class="btn primary" onclick="startSave()">Save someone</button></div>`;$('cfInvite').disabled=true;return}
+    $('cfInvite').disabled=false;
+    if(!person(sel.person)||!list.includes(person(sel.person)))sel.person=list[0].id;
+    $('cfList').innerHTML=list.map((p,i)=>{const s=shared(p,a);return `<div class="option ${p.id===sel.person?'sel':''}" onclick="sel.person='${p.id}';RENDER.friend()">${avatar(p)}<div class="grow"><h3>${esc(first(p.name))}</h3><div class="meta">Met at ${esc(p.met)}</div>${s.length?`<span class="tag ${i===0?'cream':'gray'}" style="margin-top:5px">${i===0?`You both mentioned ${s[0]}`:`${s[0][0].toUpperCase()+s[0].slice(1)} is a shared interest`}</span>`:''}</div><div class="radio">${ico('check')}</div></div>`}).join('');
+    $('cfInvite').textContent=`Invite ${first(person(sel.person).name)}`;
+  },
+  invite(){
+    const p=person(sel.person),a=act(sel.act);if(!p||!a)return back();
+    const f=first(p.name);
+    $('invTitle').textContent=`Invite ${f}`;
+    const live=FB&&p.uid;
+    $('invHint').style.display=live?'none':'flex';
+    $('invHint').innerHTML=`${ico('msg')}<span>${esc(f)} isn't connected with you on Nudge, so they won't get this in the app. After you tap Send, you can text it to them.</span>`;
+    $('invAct').innerHTML=actBlock(a);
+    $('invMsgLabel').textContent=`Message to ${f}`;
+    const s=shared(p,a);
+    const m=$('invMsg');m.value=`Hey ${f}! Great meeting you at ${p.met}. Want to ${a.verb} ${DAYS[a.day]} at ${fmtTime(a).split(', ')[1]}?`;
+    $('invCount').textContent=`${m.value.length}/500`;
+    const why=[];
+    s.forEach(t=>why.push(`You both enjoy ${t}`));
+    if(p.note)why.push(`You noted: “${p.note.length>60?p.note.slice(0,57)+'…':p.note}”`);
+    if(!why.length)why.push(`A low-pressure way to meet again after ${p.met}`);
+    $('invWhy').innerHTML=why.map(w=>`<div class="line" style="color:var(--ink);margin-top:6px"><span style="color:var(--teal)">${ico('check')}</span>${esc(w)}</div>`).join('');
+  },
+  confirmed(){
+    const pl=user.plans.find(x=>x.id===sel.plan);if(!pl)return go('plans');
+    const p=planPerson(pl),a=act(pl.actId),f=first(p.name),st=pl.status,fromMe=pl.fromMe!==false,offline=fromMe&&!pl.inviteId;
+    const C=$('cfCheck'),H=$('cfHead'),S=$('cfSub');
+    if(st==='accepted'){C.className='check';C.innerHTML=ico('check');H.textContent='Plan confirmed';S.textContent=fromMe?`${f} accepted your invitation.`:`You're going with ${f}.`}
+    else if(st==='declined'){C.className='check no';C.innerHTML=`<span style="color:#fff;font-weight:800">✕</span>`;H.textContent='Not this time';S.textContent=fromMe?`${f} can't make it.`:`You declined ${f}'s invite.`}
+    else if(st==='cancelled'){C.className='check no';C.innerHTML=`<span style="color:#fff;font-weight:800">✕</span>`;H.textContent='Invite canceled';S.textContent=fromMe?'You canceled this invite.':`${f} canceled this invite.`}
+    else if(offline){C.className='check wait';C.innerHTML=ico('msg');H.textContent='Send it to '+f;S.textContent=`${f} isn't on Nudge yet, so text them the invite. Then mark their answer here.`}
+    else{C.className='check wait';C.innerHTML=`<span style="color:#fff;font-weight:800">…</span>`;H.textContent='Invite sent';S.textContent=`Waiting for ${f} to accept or decline.`}
+    $('cfCard').innerHTML=actBlock(a)+(pl.when?`<div class="line" style="margin-top:8px;color:var(--navy);font-weight:600">${ico('cal')}${fmtWhen(pl.when)}</div>`:'');
+    const mine=b=>`<div class="me"><div class="who">You</div><div class="bubble">${esc(b)}</div></div>`;
+    const theirs=(b,tag)=>`<div class="who" style="margin-left:48px">${esc(f)}</div><div class="them" style="margin-bottom:12px">${avatar(p,'sm')}<div>${b?`<div class="bubble">${esc(b)}</div>`:''}${tag||''}</div></div>`;
+    const tag=st==='accepted'?`<div class="accepted">${ico('check')}Accepted</div>`:st==='declined'?`<div class="accepted" style="color:var(--muted)">Declined</div>`:'';
+    let chat='';
+    if(fromMe){chat=mine(pl.message);
+      if(st==='accepted'||st==='declined')chat+=theirs(pl.reply,tag);
+      else if(st==='pending'&&!offline)chat+=`<div class="waitLine"><i></i>Waiting for ${esc(f)}'s reply</div>`;}
+    else{chat=theirs(pl.message,'');if(pl.reply||st!=='pending')chat+=`<div class="me"><div class="who">You</div>${pl.reply?`<div class="bubble">${esc(pl.reply)}</div>`:''}${st==='accepted'?`<div class="accepted">${ico('check')}You accepted</div>`:''}</div>`}
+    $('cfChat').innerHTML=chat;
+    let btns='';
+    if(st==='accepted')btns=`<button class="btn navy" onclick="addToCalendar()">${ico('cal')}Add to calendar</button>`;
+    else if(st==='declined'&&fromMe)btns=`<button class="btn primary" onclick="sel.person='${pl.personId}';sel.ideaIdx=1;go('personplan')">Suggest another activity<span class="arrow">${ico('arrowR')}</span></button>`;
+    else if(st==='pending'&&offline)btns=`<a class="btn primary" style="text-decoration:none" href="sms:?&body=${encodeURIComponent(pl.message)}">${ico('msg')}Send as text</a>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn soft" onclick="markPlan('accepted')">They said yes</button><button class="btn soft" onclick="markPlan('declined')">They can't</button></div>`;
+    else if(st==='pending'&&fromMe)btns=`<button class="btn soft" id="cfCancel" onclick="cancelInvite()">Cancel invite</button>`;
+    $('cfActions').innerHTML=btns;
+  },
+  plans(){
+    const inv=incomingInvites();
+    $('planInvites').innerHTML=inv.length?`<p class="sectionLabel" style="margin-top:0">Invites for you</p>`+inv.map(v=>{const p=invPerson(v),a=act(v.activity?.id)||{title:v.activity?.title};
+      return `<div class="reqRow new" onclick="openInviteIn('${v.id}')" style="margin-bottom:8px">${avatar(p,'sm')}<div class="grow"><h3>${esc(first(p.name))} invited you</h3><p class="tiny">${esc(a.title)}${v.activity?.when?' · '+fmtWhen(v.activity.when):''}</p></div><span class="tag cream">Answer</span></div>`}).join('')+`<p class="sectionLabel">Your plans</p>`:'';
+    const L=$('planList');
+    if(!user.plans.length){L.innerHTML=inv.length?'<p class="sub">No plans yet.</p>':`<div class="empty"><div style="color:var(--faint)">${ico('cal','ico" style="width:36px;height:36px')}</div><h3 style="margin-top:8px">No plans yet</h3><p class="sub">Pick a person or an activity to set up a second meetup.</p><button class="btn primary" onclick="go('people')">Plan with someone</button></div>`;return}
+    const LBL={accepted:['accepted2','Accepted'],pending:['pending','Waiting'],declined:['declined','Declined'],cancelled:['declined','Canceled']};
+    L.innerHTML=[...user.plans].reverse().map(pl=>{const p=planPerson(pl),a=act(pl.actId),[cls,lbl]=LBL[pl.status]||LBL.pending;
+      return `<div class="card plan" onclick="sel.plan='${pl.id}';go('confirmed')"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div style="display:flex;align-items:center;gap:8px">${avatar(p,'sm')}<h3>${esc(first(p.name))}</h3>${pl.fromMe===false?'<span class="tag gray">Invited you</span>':''}</div><span class="status ${cls}">${lbl}</span></div>${actBlock(a,'mini')}</div>`}).join('');
+  },
+  profile(){renderProfile()},
+  onbProfile(){renderOnbProfile()},
+  onbPrice(){renderOnbPrice()},
+  onbIntro(){const e=onbMode==='edit';$('oiBackRow').style.display=e?'flex':'none';$('oiSteps').style.display=e?'none':'flex';$('oiSignOut').style.display=e?'none':'flex';
+    $('oiGo').innerHTML=(e?'Got it':'Set up my profile')+`<span class="arrow">${ico('arrowR')}</span>`;},
+  connect(){renderConnect()},
+  viewProfile(){renderViewProfile()},
+  request(){renderRequest()},
+  personDetail(){renderPersonDetail()},
+  inviteIn(){renderInviteIn()},
+};
+function renderProfile(){
+  $('pfShare').innerHTML=sharedView(user);
+  const lo=LAUNCH_OPTS.find(o=>o.v===user.launch?.choice);
+  $('pfLaunch').textContent=lo?`Your answer: ${lo.t}.${user.launch.note?` “${user.launch.note}”`:''}`:'Not answered yet.';
+  $('pfAvatar').innerHTML=avatar(user,'lg');$('pfName').textContent=user.name;$('pfEmail').textContent=user.email;
+  $('pfProvider').innerHTML=user.provider==='google'?GLOGO.replace('width:18px;height:18px','width:12px;height:12px')+' Signed in with Google':ico('lock')+' Email and password';
+  $('pfStats').textContent=`${user.people.length} connection${user.people.length===1?'':'s'} · ${user.plans.length} plan${user.plans.length===1?'':'s'}. ${FB?'Synced to your account, so it shows up on any phone you sign in on.':'Saved on this device only (Firebase not set up yet).'}`;
+}
+
+/* ================= ACTIONS ================= */
+function startSave(){
+  ['sName','sMet','sNote'].forEach(i=>$(i).value='');$('sDate').value=new Date().toISOString().slice(0,10);
+  $('sConsent').classList.remove('on');$('saveErr').textContent='';
+  $('sInterests').innerHTML=INTERESTS.map(([n,i])=>`<button type="button" class="chip" onclick="this.classList.toggle('on')" data-v="${n}">${ico(i)}${n}</button>`).join('');
+  go('save');setTimeout(()=>$('sName').focus(),50);
+}
+$('sName').addEventListener('input',e=>{const f=first(e.target.value);$('sConsentTxt').textContent=f?`${f} agreed to connect`:'They agreed to connect'});
+function saveConnection(){
+  const name=$('sName').value.trim(),met=$('sMet').value.trim();
+  const interests=[...$('sInterests').querySelectorAll('.chip.on')].map(c=>c.dataset.v);
+  const err=$('saveErr');
+  if(!name)return err.textContent='Add their name.';
+  if(!met)return err.textContent='Where did you meet? This helps Nudge suggest a next step.';
+  if(!interests.length)return err.textContent='Pick at least one thing you have in common.';
+  if(!$('sConsent').classList.contains('on'))return err.textContent=`Confirm ${first(name)} agreed to connect.`;
+  const p={id:uid(),name,met,date:$('sDate').value,interests,note:$('sNote').value.trim(),consent:true};
+  user.people.unshift(p);persist();
+  toast(`${first(name)} saved ✓`);
+  sel.person=p.id;sel.ideaIdx=0;hist=['home'];go('personplan',false);
+}
+function toPersonPlan(){sel.ideaIdx=0;go('personplan')}
+function nextIdea(){sel.ideaIdx++;RENDER.personplan()}
+function toChooseFriend(){sel.person=null;go('friend')}
+function toInvite(){go('invite')}
+$('invMsg').addEventListener('input',e=>$('invCount').textContent=`${e.target.value.length}/500`);
+function planPerson(pl){return person(pl.personId)||user.people.find(x=>x.uid&&x.uid===pl.personUid)||{name:pl.personName||'Friend',interests:[]}}
+function fmtWhen(iso){const d=new Date(iso);return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+' · '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}
+async function sendInvite(){
+  const p=person(sel.person),a=act(sel.act),msg=$('invMsg').value.trim();
+  if(!msg)return toast('Write a short message first');
+  const when=nextDate(a).toISOString();
+  const pl={id:uid(),personId:p.id,personUid:p.uid||null,personName:p.name,actId:a.id,when,message:msg,status:'pending',fromMe:true,created:Date.now()};
+  if(FB&&p.uid){
+    const b=document.querySelector('#invite .btn.primary');b.disabled=true;
+    try{pl.inviteId=await FB.sendInvite(p.uid,{id:a.id,title:a.title,place:a.place,when},msg,user.name)}
+    catch(e){console.error(e);b.disabled=false;return toast(e.code==='permission-denied'?'Not allowed. Publish the latest Firestore rules.':"Couldn't send. Check your connection.")}
+    b.disabled=false;
+  }
+  user.plans.push(pl);persist();sel.plan=pl.id;hist=['plans'];go('confirmed',false);
+  if(pl.inviteId)toast(`Invite sent to ${first(p.name)}`);
+}
+function markPlan(st){const pl=user.plans.find(x=>x.id===sel.plan);pl.status=st;persist();RENDER.confirmed();toast(st==='accepted'?'Marked as confirmed':'Marked as declined')}
+async function cancelInvite(){
+  const b=$('cfCancel');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to cancel';return}
+  const pl=user.plans.find(x=>x.id===sel.plan);
+  try{await FB.cancelInvite(pl.inviteId);pl.status='cancelled';persist();RENDER.confirmed();toast('Invite canceled')}catch(e){toast("Couldn't cancel. Check your connection.")}
+}
+
+/* --- invites sent to me --- */
+const INV={list:[]};
+function incomingInvites(){return INV.list.filter(v=>v.toUid===me()&&v.status==='pending').sort((a,b)=>b.createdAt-a.createdAt)}
+function invPerson(v){return user.people.find(x=>x.uid===v.fromUid)||{name:v.fromName||'Someone',interests:[]}}
+async function syncInvites(){
+  if(!FB||!user||!me())return false;
+  try{INV.list=await FB.listInvites()}catch(e){console.warn('invites',e);return false}
+  let changed=false;
+  for(const v of INV.list){
+    const pl=user.plans.find(x=>x.inviteId===v.id);
+    if(v.fromUid===me()){
+      if(pl&&(pl.status!==v.status||(pl.reply||'')!==(v.reply||''))){
+        const was=pl.status;pl.status=v.status;pl.reply=v.reply||'';changed=true;
+        if(was==='pending'&&v.status==='accepted')toast(`${first(planPerson(pl).name)} accepted your invite 🎉`);
+        if(was==='pending'&&v.status==='declined')toast(`${first(planPerson(pl).name)} can't make it`);
+      }
+    }else if(v.status==='accepted'||v.status==='cancelled'&&pl){
+      if(!pl){const p=invPerson(v);user.plans.push({id:'i_'+v.id,inviteId:v.id,personId:p.id||null,personUid:v.fromUid,personName:v.fromName,actId:v.activity?.id,when:v.activity?.when,message:v.message,reply:v.reply||'',status:'accepted',fromMe:false,created:v.createdAt});changed=true}
+      else if(pl.status!==v.status){pl.status=v.status;changed=true}
+    }
+  }
+  if(changed)persist();
+  const n=incomingInvites().length,b=$('navBadgePlans');b.textContent=n;b.classList.toggle('show',n>0);
+  return changed;
+}
+function openInviteIn(id){sel.inv=id;go('inviteIn')}
+function renderInviteIn(){
+  const v=INV.list.find(x=>x.id===sel.inv),B=$('iiBody');
+  if(!v||v.status!=='pending'){B.innerHTML=`<div class="empty"><h2>This invite is no longer open</h2><button class="btn soft" onclick="go('plans')">Plans</button></div>`;return}
+  const p=invPerson(v),f=first(p.name),a=act(v.activity?.id);
+  B.innerHTML=`<div style="text-align:center;margin-bottom:14px"><div style="display:flex;justify-content:center">${avatar(p,'lg')}</div><h1 style="margin-top:10px;font-size:26px">${esc(f)} invited you</h1><p class="sub">to a second meetup</p></div>
+    <div class="card">${a?actBlock(a):`<h3>${esc(v.activity?.title)}</h3>`}${v.activity?.when?`<div class="line" style="margin-top:8px;color:var(--navy);font-weight:600">${ico('cal')}${fmtWhen(v.activity.when)}</div>`:''}</div>
+    <div class="chat"><div class="who" style="margin-left:48px">${esc(f)}</div><div class="them">${avatar(p,'sm')}<div class="bubble">${esc(v.message)}</div></div></div>
+    <h2 style="margin-top:18px">Do you want to go?</h2>
+    <div class="field"><label for="iiReply">Reply <span class="tiny">(optional)</span></label><textarea id="iiReply" maxlength="300" placeholder="e.g. Yes! See you there."></textarea></div>
+    <div class="err" id="iiErr"></div>
+    <div class="footer stack"><button class="btn primary" id="iiYes" onclick="answerInvite(true)">Accept<span class="arrow">${ico('arrowR')}</span></button><button class="btn soft" id="iiNo" onclick="answerInvite(false)">Decline</button></div>`;
+}
+async function answerInvite(yes){
+  const v=INV.list.find(x=>x.id===sel.inv);if(!v)return;
+  if(!yes){const b=$('iiNo');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to decline';return}}
+  ['iiYes','iiNo'].forEach(i=>$(i).disabled=true);
+  try{
+    await FB.respondInvite(v.id,yes?'accepted':'declined',$('iiReply').value.trim());
+    await syncInvites();
+    if(yes){const pl=user.plans.find(x=>x.inviteId===v.id);toast("You're in! 🎉");hist=['plans'];if(pl){sel.plan=pl.id;go('confirmed',false)}else go('plans',false)}
+    else{toast('Invite declined');hist=[];go('plans')}
+  }catch(e){console.error(e);$('iiErr').textContent=e.code==='permission-denied'?'Not allowed. Publish the latest Firestore rules.':"Couldn't answer. Check your connection.";['iiYes','iiNo'].forEach(i=>$(i).disabled=false)}
+}
+function nextDate(a){const d=new Date();d.setHours(a.h,a.m,0,0);let add=(a.day-d.getDay()+7)%7;if(add===0&&d<new Date())add=7;d.setDate(d.getDate()+add);return d}
+function addToCalendar(){
+  const pl=user.plans.find(x=>x.id===sel.plan),a=act(pl.actId),p=planPerson(pl);
+  const s=pl.when?new Date(pl.when):nextDate(a),e=new Date(s.getTime()+2*3600e3);
+  const f=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Nudge//EN','BEGIN:VEVENT',`UID:${pl.id}@nudge`,`DTSTAMP:${f(new Date())}`,`DTSTART:${f(s)}`,`DTEND:${f(e)}`,`SUMMARY:${a.title} with ${first(p.name)}`,`LOCATION:${a.place}`,'DESCRIPTION:Planned with Nudge','END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const url=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));
+  const link=document.createElement('a');link.href=url;link.download=`nudge-${a.id}.ics`;document.body.appendChild(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);toast('Calendar event downloaded');
+}
+
+/* ================= BOOT ================= */
+hydrate();
+(function captureLink(){
+  const c=new URLSearchParams(location.search).get('c');
+  if(c){sessionStorage.setItem('nudge.pendingConnect',c);history.replaceState(null,'',location.pathname);
+    $('authTitle').textContent='Sign in to connect';}
+})();
+(function boot(){
+  if(FB){
+    FB.onSession((p,e)=>{
+      if(p){if(!user||user.uid!==p.uid)login(p,p.isNew);return}
+      if(e)toast("Couldn't load your account. Check your connection.");
+      user=null;if(cur!=='auth'){hist=[];setMode('signin');go('auth',false)}
+    });
+    return;
+  }
+  const email=localStorage.getItem(SES_KEY),db=loadDB();
+  if(email&&db[email]){user=db[email];routeAfterLogin()||go('home',false)}else go('auth',false);
+})();
+</script>
+
+<div id="installBanner" style="position:absolute;left:14px;right:14px;bottom:82px;z-index:50;background:#0f1f3a;color:white;border-radius:16px;padding:12px 14px;display:none;align-items:center;gap:10px;box-shadow:0 10px 30px #0003;">
+  <div style="flex:1"><div style="font-weight:700;font-size:13px">Install Nudge</div><div style="font-size:11px;opacity:.8">Add it to your Home Screen for an app-like demo.</div></div>
+  <button id="installBtn" class="btn primary small">Install</button>
+  <button onclick="this.parentElement.style.display='none'" style="border:0;background:transparent;color:#fff;font-size:18px;cursor:pointer">×</button>
+</div>
+<script>
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;document.getElementById('installBanner').style.display='flex'});
+document.getElementById('installBtn').addEventListener('click',async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;document.getElementById('installBanner').style.display='none'});
+window.addEventListener('appinstalled',()=>document.getElementById('installBanner').style.display='none');
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js'));
+</script>
+</body></html>
